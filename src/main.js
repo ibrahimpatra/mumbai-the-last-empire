@@ -24,6 +24,8 @@ import { initStory, updateStory, isTalking } from './story/missions.js';
 import { buildMinimap, drawMinimap } from './ui/minimap.js';
 import { initPhone, phoneTick, capturePhoto, phoneOpen } from './ui/phone.js';
 import { startAudio, updateAudio, audio } from './ui/audio.js';
+import { ASSETS } from './assets/manifest.js';
+import { scanAssets } from './assets/loader.js';
 
 // ---------- build the world (landmarks must be reserved before the city is generated) ----------
 reserveBandra();
@@ -102,5 +104,6 @@ function loop() {
 }
 const nightNow = () => sky.night;
 setQ();
+scanAssets(ASSETS);
 loop();
 if (location.search.includes('debug')) window.__g = { S, pl, car, hero, G, cam, scene, bandra, T };
