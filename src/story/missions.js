@@ -5,7 +5,8 @@ import { P } from '../core/config.js';
 import { scene, cam } from '../core/engine.js';
 import { S, pl } from '../core/state.js';
 import { car } from '../vehicles/car.js';
-import { makeChar, SKINS } from '../characters/rig.js';
+import { makePerson } from '../characters/people.js';
+import { SKINS } from '../characters/rig.js';
 import { animate, playEmote, stopEmote, setFace, setTalking } from '../characters/animator.js';
 import { lively } from '../characters/gestures.js';
 import { hero } from '../characters/player.js';
@@ -25,7 +26,7 @@ export function initStory() {
   MISSIONS.forEach((m) => m.s.forEach((s) => {
     const ct = CONTACTS[s.w];
     if (s.k !== undefined) { s.x = s.k * P + 8.5; s.z = s.l * P + 12; }
-    s.c2 = makeChar(ct.color, 0x2b2f3a, s.female ? 0x1b0f0a : 0x151515, { skin: SKINS[(s.w.length) % SKINS.length], female: s.female, dress: s.dress });
+    s.c2 = makePerson('npc', { seed: s.w.length + G.mi * 0, shirt: ct.color, pants: 0x2b2f3a, hair: s.female ? 0x1b0f0a : 0x151515, skin: SKINS[s.w.length % SKINS.length], female: s.female, dress: s.dress });
     s.px = s.x; s.pz = s.z; s.v = 0; s.prog = 0;
     s.c2.root.position.set(s.x, 0.06, s.z); s.c2.root.visible = false; scene.add(s.c2.root);
     if (s.emote) playEmote(s.c2, s.emote);

@@ -3,6 +3,13 @@
 import { clamp, lerp, damp, angD } from '../core/util.js';
 
 export function lively(c, s, now, dt, cd, talking, theirTurn, px, pz, walking) {
+  if (c.isModel) {   // clip-based people: wave when you approach, gesture while talking, look at the player
+    const A = c.A;
+    A.gesture = talking ? (theirTurn ? 'talk' : null) : (!walking && cd > 5 && cd < 35 ? 'wave' : null);
+    const want = clamp(angD(c.root.rotation.y, Math.atan2(px - s.px, pz - s.pz)), -0.9, 0.9);
+    A.lookYaw = lerp(A.lookYaw, cd < 30 ? want : 0, damp(5, dt)); A.lookW = 1; A.headFree = true;
+    return;
+  }
   c.A.headFree = true;
   const g = c.G || (c.G = { t: 0, l: 0, w: 0 }), k = damp(6, dt), R = c.L[0], L = c.L[1];
   const set = (j, x, z, w) => { j.rotation.x = lerp(j.rotation.x, x, w); j.rotation.z = lerp(j.rotation.z, z, w); };

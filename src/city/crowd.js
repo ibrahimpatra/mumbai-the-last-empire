@@ -7,7 +7,8 @@ import { P, N, W } from '../core/config.js';
 import { scene } from '../core/engine.js';
 import { S, pl } from '../core/state.js';
 import { std } from '../world/materials.js';
-import { makeChar, SKINS } from '../characters/rig.js';
+import { makePerson } from '../characters/people.js';
+import { SKINS } from '../characters/rig.js';
 import { animate, playEmote, stopEmote, isEmoting } from '../characters/animator.js';
 import { setFace } from '../characters/animator.js';
 import { car } from '../vehicles/car.js';
@@ -20,9 +21,7 @@ const idleEmotes = ['think', 'shrug', 'think'];
 export function buildCrowd() {
   for (let i = 0; i < 30; i++) {
     const female = i % 3 === 0;
-    const c = makeChar(shirts[i % 7], pnts[i % 4], rnd() < 0.5 ? 0x151515 : 0x4a2f1b, {
-      skin: SKINS[i % SKINS.length], female, dress: female && i % 2 === 0 ? shirts[(i + 3) % 7] : undefined,
-    });
+    const c = makePerson('npc', { seed: i, shirt: shirts[i % 7], pants: pnts[i % 4], hair: rnd() < 0.5 ? 0x151515 : 0x4a2f1b, skin: SKINS[i % SKINS.length], female, dress: female && i % 2 === 0 ? shirts[(i + 3) % 7] : undefined });
     c.root.scale.setScalar(0.92 + rnd() * 0.15); scene.add(c.root);
     const ax = i % 2, d = rnd() < 0.5 ? 1 : -1;
     c.root.rotation.order = 'YXZ';
@@ -56,7 +55,7 @@ export function updateCrowd(dt, px, pz) {
       const dx = n.x - car.x, dz = n.z - car.z;
       if (Math.abs(dx * hs + dz * hc) < 2.6 && Math.abs(dx * hc - dz * hs) < 1.5) {
         n.down = 5; n.kvx = hs * car.v * 0.8; n.kvz = hc * car.v * 0.8; car.v *= 0.9; S.hitT = 3;
-        stopEmote(n.c); setFace(n.c, 'surprised');
+        stopEmote(n.c); setFace(n.c, 'surprised'); if (n.c.isModel) { n.c.dead = true; n.c.deadT = 0; }
       }
     }
     if (n.down > 0) {
@@ -64,7 +63,7 @@ export function updateCrowd(dt, px, pz) {
       n.p += (n.ax ? n.kvx : n.kvz) * dt; n.off += (n.ax ? n.kvz : n.kvx) * dt;
       n.fall = lerp(n.fall, n.down > 0.9 ? 1 : 0, damp(n.down > 0.9 ? 14 : 4, dt));
       n.v = 0; n.c.A.acc = 0; animate(n.c, dt, 0, false, false, 0);
-      if (n.down <= 0) setFace(n.c, 'angry');
+      if (n.down <= 0) { setFace(n.c, 'angry'); if (n.c.isModel) { n.c.dead = false; n.c.curKey = ''; } }
     } else {
       const mx = n.ax ? n.d : 0, mz = n.ax ? 0 : n.d;
       let stop = n.wait > 0; n.wait -= dt;
@@ -92,7 +91,7 @@ export function updateCrowd(dt, px, pz) {
       n.c.A.acc = 0; animate(n.c, dt, n.v, false, false, 0);
     }
     R.position.set(n.ax ? n.line + n.off : n.p, 0.06 + n.fall * 0.18, n.ax ? n.p : n.line + n.off);
-    R.rotation.y = n.yaw; R.rotation.x = (-n.fall * PI) / 2;
+    R.rotation.y = n.yaw; R.rotation.x = n.c.isModel ? 0 : (-n.fall * PI) / 2;
   });
 
   trf.forEach((t, i) => {
