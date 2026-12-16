@@ -16,8 +16,6 @@ export const sea = plane(3000, 3000, 0x1d6fa5, -1560, -0.4, W / 2);
 sea.material.roughness = 0.15;
 
 export function buildCity() {
-  plane(W + 160, W + 160, 0x4f7a3a, W / 2 + 10, -0.02, W / 2);
-  plane(60, W + 160, 0xd8c48a, -30, 0, W / 2);  // beach
   plane(W, W, 0x3b3d42, W / 2, 0.02, W / 2);    // asphalt
 
   // dashed lane markings

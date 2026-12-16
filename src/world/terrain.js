@@ -1,0 +1,136 @@
+// Terrain: flat city in the middle, beach to the west, Western-Ghats style hills around the rest,
+// and a winding ghat road that climbs from the city's east edge to "Skyline Point" viewpoint.
+// heightAt(x, z) is the single source of truth for ground height (player, cars, trees, mesh).
+import * as T from 'three';
+import { PI, rnd } from '../core/util.js';
+import { W } from '../core/config.js';
+import { scene } from '../core/engine.js';
+import { std } from './materials.js';
+import { pois } from '../core/state.js';
+
+export const BOUNDS = { x0: -58, x1: 2250, z0: -900, z1: 1500 };
+const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
+function vnoise(x, z) {
+  const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
+  return hash(i, j) * (1 - u) * (1 - v) + hash(i + 1, j) * u * (1 - v) + hash(i, j + 1) * (1 - u) * v + hash(i + 1, j + 1) * u * v;
+}
+const fbm = (x, z, o = 4) => { let a = 0.5, s = 0, f = 1; for (let k = 0; k < o; k++) { s += a * vnoise(x * f, z * f); f *= 2.03; a *= 0.5; } return s; };
+
+// ---- the ghat road: a smooth spline that climbs ~90 m ----
+const ROAD_W = 13;
+const curve = new T.CatmullRomCurve3([[500, 280], [620, 282], [740, 320], [830, 410], [930, 440], [1040, 380], [1120, 280], [1230, 225], [1350, 285], [1470, 380], [1580, 340], [1650, 300]].map(([x, z]) => new T.Vector3(x, 0, z)));
+const NPTS = 260, rp = curve.getSpacedPoints(NPTS);
+const roadY = (i) => 92 * sm(0.12, 0.95, i / NPTS);
+const RY = rp.map((_, i) => roadY(i));
+const END = rp[NPTS], END_Y = RY[NPTS];
+
+function roadInfo(x, z) {   // nearest road point -> [distance, road height]
+  let bd = 1e9, by = 0;
+  for (let i = 0; i < rp.length; i += 2) {   // coarse pass
+    const d = (rp[i].x - x) ** 2 + (rp[i].z - z) ** 2; if (d < bd) { bd = d; by = i; }
+  }
+  let best = 1e9, bh = 0;
+  for (let i = Math.max(0, by - 3); i <= Math.min(NPTS - 1, by + 3); i++) {
+    const a = rp[i], b = rp[i + 1], abx = b.x - a.x, abz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * abx + (z - a.z) * abz) / (abx * abx + abz * abz)));
+    const d = Math.hypot(x - a.x - abx * t, z - a.z - abz * t);
+    if (d < best) { best = d; bh = RY[i] + (RY[i + 1] - RY[i]) * t; }
+  }
+  const de = Math.max(0, Math.hypot(x - END.x, z - END.z) - 20);   // viewpoint plateau
+  if (de < best) { best = de; bh = END_Y; }
+  return [best, bh];
+}
+
+export function heightAt(x, z) {
+  const dx = Math.max(0, x - W), dz = Math.max(0, -z, z - W), d = Math.hypot(dx, dz);
+  if (d <= 0) return 0;
+  const ramp = sm(40, 300, d);
+  const m = fbm(x * 0.0042 + 3, z * 0.0042 + 7), ridge = 1 - Math.abs(2 * fbm(x * 0.0031 + 11, z * 0.0031 + 2, 3) - 1);
+  const amp = 55 + 140 * Math.min(1, d / 1100);
+  let h = ramp * (14 + amp * (0.45 * m + 0.55 * ridge * ridge)) + ramp * 3.5 * fbm(x * 0.03, z * 0.03, 3);
+  if (x > 440 && x < 1760 && z > 60 && z < 600) {
+    const [dr, ry] = roadInfo(x, z), w = 1 - sm(8, 70, dr);
+    if (w > 0) h += (ry - h) * w;
+  }
+  return h;
+}
+export const groundAt = (x, z) => heightAt(x, z);
+
+export function buildTerrain() {
+  const step = 12, nx = Math.ceil((BOUNDS.x1 - BOUNDS.x0) / step), nz = Math.ceil((BOUNDS.z1 - BOUNDS.z0) / step);
+  const pos = new Float32Array((nx + 1) * (nz + 1) * 3), col = new Float32Array(pos.length), idx = [];
+  const H = new Float32Array((nx + 1) * (nz + 1));
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    const x = BOUNDS.x0 + i * step, z = BOUNDS.z0 + j * step, k = j * (nx + 1) + i;
+    const h = heightAt(x, z); H[k] = h;
+    pos[k * 3] = x; pos[k * 3 + 1] = h - 0.05; pos[k * 3 + 2] = z;
+  }
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; idx.push(a, c, b, b, c, d);
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const nrm = g.attributes.normal, c = new T.Color();
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    const k = j * (nx + 1) + i, x = BOUNDS.x0 + i * step, z = BOUNDS.z0 + j * step, h = H[k], ny = nrm.getY(k);
+    const n = fbm(x * 0.05, z * 0.05, 2);
+    if (x < 0 && z > -20 && z < W + 20) c.setHex(0xd8c48a);                                  // beach
+    else if (ny < 0.6 && h > 12) c.setHex(0x7d7769).lerp(new T.Color(0x5e5a50), n);         // bare rock
+    else if (h > 130) c.setHex(0x8a8a64).lerp(new T.Color(0x6d7a4a), n);                     // dry high grass
+    else if (h > 18) c.setHex(0x3f6f36).lerp(new T.Color(0x2f5a2e), n);                      // forest floor
+    else c.setHex(0x59843f).lerp(new T.Color(0x6b9444), n);                                  // lowland grass
+    const [dr] = (x > 440 && x < 1760 && z > 60 && z < 600) ? roadInfo(x, z) : [99];
+    if (dr < 16) c.lerp(new T.Color(0x6b5d48), 1 - sm(8, 16, dr));                          // dirt shoulder
+    col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
+  }
+  g.setAttribute('color', new T.BufferAttribute(col, 3));
+  const mesh = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  mesh.receiveShadow = true; scene.add(mesh);
+
+  // ---- road ribbon ----
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64; const x = cv.getContext('2d');
+  x.fillStyle = '#34363b'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#e8e8e8'; x.fillRect(2, 0, 2, 64); x.fillRect(60, 0, 2, 64);
+  x.fillStyle = '#f2d24b'; x.fillRect(31, 0, 2, 34);
+  const rt = new T.CanvasTexture(cv); rt.wrapS = rt.wrapT = T.RepeatWrapping; rt.anisotropy = 4;
+  const rpos = [], ruv = [], ridx = []; let s = 0;
+  for (let i = 0; i <= NPTS; i++) {
+    const a = rp[Math.max(0, i - 1)], b = rp[Math.min(NPTS, i + 1)], tx = b.x - a.x, tz = b.z - a.z, l = Math.hypot(tx, tz) || 1, nxn = -tz / l, nzn = tx / l;
+    if (i) s += rp[i].distanceTo(rp[i - 1]);
+    for (const side of [-1, 1]) { rpos.push(rp[i].x + nxn * side * ROAD_W / 2, RY[i] + 0.09, rp[i].z + nzn * side * ROAD_W / 2); ruv.push(side < 0 ? 0 : 1, s / 16); }
+    if (i < NPTS) { const k = i * 2; ridx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+  }
+  const rg = new T.BufferGeometry(); rg.setAttribute('position', new T.Float32BufferAttribute(rpos, 3)); rg.setAttribute('uv', new T.Float32BufferAttribute(ruv, 2)); rg.setIndex(ridx); rg.computeVertexNormals();
+  const road = new T.Mesh(rg, new T.MeshStandardMaterial({ map: rt, roughness: 0.9, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); road.receiveShadow = true; scene.add(road);
+  // roadside crash barrier posts (instanced) + viewpoint plateau
+  const posts = []; for (let i = 0; i < NPTS; i += 2) for (const side of [-1, 1]) {
+    const a = rp[Math.max(0, i - 1)], b = rp[Math.min(NPTS, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    posts.push([rp[i].x - ((b.z - a.z) / l) * side * (ROAD_W / 2 + 0.6), RY[i], rp[i].z + ((b.x - a.x) / l) * side * (ROAD_W / 2 + 0.6)]);
+  }
+  const pm = new T.InstancedMesh(new T.BoxGeometry(0.18, 0.9, 0.18), std(0xdddddd, 0.6), posts.length), o = new T.Object3D();
+  posts.forEach((p, i) => { o.position.set(p[0], p[1] + 0.5, p[2]); o.updateMatrix(); pm.setMatrixAt(i, o.matrix); }); pm.frustumCulled = false; scene.add(pm);
+  const plat = new T.Mesh(new T.CylinderGeometry(21, 21, 0.25, 28), std(0x8c8a84, 0.9)); plat.position.set(END.x, END_Y + 0.1, END.z); plat.receiveShadow = true; scene.add(plat);
+  const rail = new T.Mesh(new T.TorusGeometry(20, 0.09, 6, 40), std(0x333333, 0.5)); rail.rotation.x = PI / 2; rail.position.set(END.x, END_Y + 1.1, END.z); scene.add(rail);
+  pois.push({ x: END.x, z: END.z, c: '#7bd88f', l: 'Skyline Point' });
+
+  // ---- trees on the hills (instanced) ----
+  const TN = 2600, tp = [];
+  for (let n = 0; n < TN * 4 && tp.length < TN; n++) {
+    const x = BOUNDS.x0 + 80 + rnd() * (BOUNDS.x1 - BOUNDS.x0 - 160), z = BOUNDS.z0 + rnd() * (BOUNDS.z1 - BOUNDS.z0);
+    // cluster trees nearer the city so you see them, thinner far away
+    if (Math.hypot(x - 700, z - 300) > 150 + rnd() * 1300) continue;
+    if (x < W + 30 && z > -30 && z < W + 30) continue;
+    const h = heightAt(x, z); if (h < 6 || h > 150) continue;
+    const dr = (x > 440 && x < 1760 && z > 60 && z < 600) ? roadInfo(x, z)[0] : 99; if (dr < 16) continue;
+    if (Math.hypot(x - END.x, z - END.z) < 28) continue;
+    const e = heightAt(x + 2, z) - h; if (Math.abs(e) > 1.4) continue;
+    tp.push([x, h, z, 0.9 + rnd() * 1.1]);
+  }
+  const tm = new T.InstancedMesh(new T.CylinderGeometry(0.3, 0.45, 4, 5), std(0x5a3d25), tp.length);
+  const cm = new T.InstancedMesh(new T.ConeGeometry(2.6, 8, 6), std(0x2a6a30), tp.length);
+  tp.forEach((t, i) => {
+    o.position.set(t[0], t[1] + 2 * t[3], t[2]); o.scale.setScalar(t[3]); o.updateMatrix(); tm.setMatrixAt(i, o.matrix);
+    o.position.y = t[1] + 6.5 * t[3]; o.updateMatrix(); cm.setMatrixAt(i, o.matrix);
+  });
+  tm.frustumCulled = cm.frustumCulled = false; scene.add(tm, cm);
+  // viewpoint lamps and sign
+  for (let k = 0; k < 6; k++) { const a = (k / 6) * PI * 2; const p = new T.Mesh(new T.CylinderGeometry(0.1, 0.12, 5, 6), std(0x333333)); p.position.set(END.x + Math.cos(a) * 18, END_Y + 2.6, END.z + Math.sin(a) * 18); scene.add(p); }
+}

@@ -2,6 +2,7 @@
 import { clamp } from '../core/util.js';
 import { W } from '../core/config.js';
 import { boxes } from '../core/state.js';
+import { BOUNDS } from './terrain.js';
 
 export function collide(o, r) {
   let hit = false;
@@ -14,6 +15,6 @@ export function collide(o, r) {
       o.x += (dx / d) * (r - d); o.z += (dz / d) * (r - d); hit = true;
     }
   }
-  o.x = clamp(o.x, -11, W + 20); o.z = clamp(o.z, -20, W + 20);
+  o.x = clamp(o.x, BOUNDS.x0 + 4, BOUNDS.x1 - 20); o.z = clamp(o.z, BOUNDS.z0 + 20, BOUNDS.z1 - 20);
   return hit;
 }

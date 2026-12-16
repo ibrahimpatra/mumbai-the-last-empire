@@ -44,6 +44,18 @@ export function buildCrowd() {
   }
 }
 
+// Carjack: take over a traffic car. Your old car's colour goes to the traffic car, which re-enters traffic elsewhere.
+export function nearestTraffic(x, z, r = 4) {
+  let b = null, bd = r;
+  for (const t of trf) { const d = Math.hypot(t.g.position.x - x, t.g.position.z - z); if (d < bd) { bd = d; b = t; } }
+  return b;
+}
+export function hijack(t) {
+  const mine = car.body.material, theirs = t.g.children[0].material, c = mine.color.getHex();
+  car.x = t.g.position.x; car.z = t.g.position.z; car.h = t.h; car.v = t.v * 0.6;
+  mine.color.copy(theirs.color); theirs.color.setHex(c);
+  t.p = (t.p + 180 + Math.random() * 200) % W; t.v = 0;
+}
 export function updateCrowd(dt, px, pz) {
   S.hitT -= dt;
   const hs = Math.sin(car.h), hc = Math.cos(car.h);

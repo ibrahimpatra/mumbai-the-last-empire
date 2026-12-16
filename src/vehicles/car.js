@@ -7,8 +7,9 @@ import { std } from '../world/materials.js';
 import { grp } from '../characters/rig.js';
 import { onNight } from '../world/sky.js';
 import { collide } from '../world/collision.js';
+import { heightAt } from '../world/terrain.js';
 
-export const car = { g: new T.Group(), x: P, z: P + 14, h: 0, v: 0, st: 0, wheels: [] };
+export const car = { g: new T.Group(), x: P, z: P + 14, y: 0, h: 0, v: 0, st: 0, wheels: [] };
 {
   const g = car.g;
   const body = new T.Mesh(new T.BoxGeometry(2, 0.6, 4.3), std(0xc0272d, 0.35));
@@ -43,7 +44,11 @@ export function updateCar(dt, throttle, steer, brake) {
   car.h += (car.st * 1.7 * dt * clamp(car.v / 6, -1, 1)) / (1 + Math.abs(car.v) * 0.035);
   car.x += Math.sin(car.h) * car.v * dt; car.z += Math.cos(car.h) * car.v * dt;
   if (collide(car, 1.6)) car.v *= 0.55;
-  car.g.position.set(car.x, 0, car.z); car.g.rotation.y = car.h;
+  const fx = Math.sin(car.h), fz = Math.cos(car.h);
+  car.y = lerp(car.y, heightAt(car.x, car.z), damp(18, dt));
+  const hf = heightAt(car.x + fx * 1.8, car.z + fz * 1.8), hb = heightAt(car.x - fx * 1.8, car.z - fz * 1.8);
+  car.g.rotation.order = 'YXZ'; car.g.rotation.x = lerp(car.g.rotation.x, -Math.atan2(hf - hb, 3.6), damp(10, dt));
+  car.g.position.set(car.x, car.y, car.z); car.g.rotation.y = car.h;
   car.body.rotation.z = car.st * clamp(car.v / 30, -1, 1) * 0.05;
   car.wheels.forEach((w) => { w.sp.rotation.x += (car.v * dt) / 0.38; if (w.front) w.st.rotation.y = car.st * 0.5; });
 }

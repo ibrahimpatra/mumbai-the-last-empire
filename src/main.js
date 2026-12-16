@@ -12,6 +12,7 @@ import { ren, scene, cam, gfx, setQ } from './core/engine.js';
 import { S, pl } from './core/state.js';
 import { flushPresses, lockPointer } from './core/input.js';
 import { buildCity } from './world/city.js';
+import { buildTerrain, heightAt } from './world/terrain.js';
 import { buildMarine, sea2 } from './world/marine.js';
 import { reserveBandra, buildBandra, CLUB, inClub } from './world/bandra.js';
 import { sea } from './world/city.js';
@@ -33,6 +34,7 @@ let bandra;
 function boot() {
   reserveBandra();
   buildCity();
+  buildTerrain();
   buildMarine();
   bandra = buildBandra();
   load();
@@ -43,7 +45,7 @@ function boot() {
   initPhone();
   setQ();
   scanAssets(ASSETS);
-  if (location.search.includes('debug')) window.__g = { S, pl, car, hero, G, cam, scene, bandra, T, ren };
+  if (location.search.includes('debug')) window.__g = { heightAt, S, pl, car, hero, G, cam, scene, bandra, T, ren };
   $('go').disabled = false; $('go').textContent = 'Start Game';
   loop();
 }
@@ -57,10 +59,11 @@ addEventListener('keydown', (e) => { if (e.code === 'KeyM' && S.started) (audio.
 // ---------- camera ----------
 const tg = new T.Vector3(), want = new T.Vector3(), look = new T.Vector3(), shotLook = new T.Vector3();
 let cdist = 5.5, hudT = 0, saveT = 15, fov = 60;
-look.set(pl.x, 1.5, pl.z);
+look.set(pl.x, 1.4, pl.z);
 
 function updateCamera(dt, now, px, pz, driving) {
-  tg.set(px, (driving ? 1.6 : 1.5) + (pl.mode === 'ground' ? pl.y * 0.5 : 0), pz);
+  const gy = driving ? car.y : heightAt(px, pz);
+  tg.set(px, gy + (driving ? 1.5 : 1.35) + (pl.mode === 'ground' ? (pl.y - gy) * 0.5 : 0), pz);
   if (S.cinematic) {
     const c = S.cinematic;
     want.set(c.x, c.y, c.z); cam.position.lerp(want, damp(4, dt));
@@ -69,15 +72,15 @@ function updateCamera(dt, now, px, pz, driving) {
   } else {
     if (driving && now - S.lastMouse > 1.5) { let d = (car.h + PI - S.yaw) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; S.yaw += d * damp(2.5, dt); }
     const inside = S.interior === 'club';
-    cdist = lerp(cdist, driving ? 10 : inside ? 3.4 : 5.2, damp(3, dt));
+    cdist = lerp(cdist, driving ? 8.5 : inside ? 3.0 : 3.7, damp(3, dt));
     const cp = Math.cos(S.pitch);
     want.set(tg.x + Math.sin(S.yaw) * cp * cdist, tg.y + Math.sin(S.pitch) * cdist, tg.z + Math.cos(S.yaw) * cp * cdist);
-    cam.position.lerp(want, damp(12, dt)); cam.position.y = Math.max(cam.position.y, 0.7);
+    cam.position.lerp(want, damp(12, dt)); cam.position.y = Math.max(cam.position.y, heightAt(cam.position.x, cam.position.z) + 0.7);
     if (inside) {   // keep the camera inside the room so walls never block the view
       cam.position.x = clamp(cam.position.x, CLUB.x0 + 0.8, CLUB.x1 - 0.8); cam.position.z = clamp(cam.position.z, CLUB.z0 + 0.8, CLUB.z1 - 0.8); cam.position.y = Math.min(cam.position.y, 5.5);
     }
     look.lerp(tg, damp(16, dt));
-    fov = lerp(fov, driving ? 66 : 60, damp(3, dt));
+    fov = lerp(fov, driving ? 64 : 52, damp(3, dt));
   }
   if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); }
   cam.lookAt(look);
