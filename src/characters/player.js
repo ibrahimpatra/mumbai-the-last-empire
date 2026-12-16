@@ -5,13 +5,13 @@ import { scene } from '../core/engine.js';
 import { S, pl, seats } from '../core/state.js';
 import { kd, takePress } from '../core/input.js';
 import { collide } from '../world/collision.js';
-import { makeChar, SKINS } from './rig.js';
+import { makePerson } from './people.js';
 import { animate, playEmote, stopEmote, isEmoting, setFace } from './animator.js';
 import { car, updateCar, doorPos } from '../vehicles/car.js';
 import { inClub } from '../world/bandra.js';
 
-export const hero = makeChar(0x2f5d9e, 0x2b2f3a, 0x151515, { skin: SKINS[0] });
-scene.add(hero.root);
+export let hero;
+export function createHero() { hero = makePerson('hero', { shirt: 0x2f5d9e }); scene.add(hero.root); placeHero(); return hero; }
 export const placeHero = () => hero.root.position.set(pl.x, 0, pl.z);
 
 const EMOTE_KEYS = { Digit1: 'wave', Digit2: 'dance', Digit3: 'cheer', Digit4: 'clap', Digit5: 'shrug', Digit6: 'think' };

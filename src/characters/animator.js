@@ -3,6 +3,7 @@
 //  - emote layer: wave, dance, cheer, clap, shrug, think, DJ... faded in and out over the base layer
 //  - face layer: expressions + lip-flap while talking
 import { PI, clamp, lerp, damp } from '../core/util.js';
+import { animateActor } from './actor.js';
 
 // ---------- Facial expressions ----------
 export const EXPR = {
@@ -113,6 +114,7 @@ export const isEmoting = (c) => c.A.emTgt > 0;
 
 // ---------- Main per-frame animation ----------
 export function animate(c, dt, sp, airborne, seated, steer) {
+  if (c.isModel) return animateActor(c, dt, sp, airborne, seated, steer);
   const A = c.A; A.t += dt;
   const wT = seated ? 0 : clamp(sp / 1.4, 0, 1), rT = seated ? 0 : clamp((sp - 3.4) / 2.6, 0, 1);
   A.w = lerp(A.w, wT, damp(9, dt)); A.r = lerp(A.r, rT, damp(7, dt));

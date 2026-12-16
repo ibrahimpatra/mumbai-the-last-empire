@@ -7,7 +7,8 @@ import { scene } from '../core/engine.js';
 import { boxes, seats, pois } from '../core/state.js';
 import { std, neonMat, nightFx } from './materials.js';
 import { reserve } from './city.js';
-import { makeChar, bx, SKINS } from '../characters/rig.js';
+import { makePerson } from '../characters/people.js';
+import { SKINS } from '../characters/rig.js';
 import { animate, playEmote, stopEmote, setFace } from '../characters/animator.js';
 
 // ---- layout (world coordinates) ----
@@ -42,7 +43,7 @@ function sign(text, color, w, h, x, y, z, ry, bg = null) {
   const m = new T.Mesh(new T.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); return m;
 }
 const person = (x, z, yaw, shirt, pants, hair, opts) => {
-  const c = makeChar(shirt, pants, hair, opts); c.root.position.set(x, 0.06, z); c.root.rotation.y = yaw; scene.add(c.root); return c;
+  const c = makePerson('npc', { seed: Math.floor(Math.abs(x * 7 + z * 13)), shirt, pants, hair, ...opts }); c.root.position.set(x, 0.06, z); c.root.rotation.y = yaw; scene.add(c.root); return c;
 };
 
 export function buildBandra() {

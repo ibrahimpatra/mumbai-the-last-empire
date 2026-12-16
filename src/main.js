@@ -17,7 +17,8 @@ import { reserveBandra, buildBandra, CLUB, inClub } from './world/bandra.js';
 import { sea } from './world/city.js';
 import { updateSky, sky } from './world/sky.js';
 import { car } from './vehicles/car.js';
-import { hero, placeHero, updatePlayer, hint, EMOTE_HELP } from './characters/player.js';
+import { hero, createHero, updatePlayer, hint, EMOTE_HELP } from './characters/player.js';
+import { loadModels } from './characters/actor.js';
 import { buildCrowd, updateCrowd } from './city/crowd.js';
 import { load, save, G } from './story/save.js';
 import { initStory, updateStory, isTalking } from './story/missions.js';
@@ -28,16 +29,26 @@ import { ASSETS } from './assets/manifest.js';
 import { scanAssets } from './assets/loader.js';
 
 // ---------- build the world (landmarks must be reserved before the city is generated) ----------
-reserveBandra();
-buildCity();
-buildMarine();
-const bandra = buildBandra();
-buildCrowd();
-load();
-placeHero();
-initStory();
-buildMinimap();
-initPhone();
+let bandra;
+function boot() {
+  reserveBandra();
+  buildCity();
+  buildMarine();
+  bandra = buildBandra();
+  load();
+  createHero();
+  buildCrowd();
+  initStory();
+  buildMinimap();
+  initPhone();
+  setQ();
+  scanAssets(ASSETS);
+  if (location.search.includes('debug')) window.__g = { S, pl, car, hero, G, cam, scene, bandra, T, ren };
+  $('go').disabled = false; $('go').textContent = 'Start Game';
+  loop();
+}
+$('go').disabled = true; $('go').textContent = 'Loading Aarav…';
+loadModels((d, n) => { $('go').textContent = 'Loading characters ' + d + '/' + n + '…'; }).then(boot);
 
 $('go').onclick = () => { S.started = true; $('start').style.display = 'none'; lockPointer(); startAudio(); };
 $('hint').textContent = 'WASD move · Shift run · Space jump · F car / sit · ' + EMOTE_HELP + ' · P phone · T +1h · G graphics · M music';
@@ -103,7 +114,3 @@ function loop() {
   flushPresses();
 }
 const nightNow = () => sky.night;
-setQ();
-scanAssets(ASSETS);
-loop();
-if (location.search.includes('debug')) window.__g = { S, pl, car, hero, G, cam, scene, bandra, T };
