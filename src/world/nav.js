@@ -5,6 +5,7 @@ import { P, N } from '../core/config.js';
 import { scene } from '../core/engine.js';
 import { S, pl } from '../core/state.js';
 import { heightAt, ghatPoints } from './terrain.js';
+import { MASTER_MAP } from './map_layout.js';
 
 export const nav = { wp: null, pts: [], cum: [], len: 0, label: '' };
 
@@ -20,6 +21,47 @@ for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { if (i < N) link(L(i,
   let prev = L(N, N / 2);
   for (const q of gp) { const id = addNode(q.x, q.z); link(prev, id); prev = id; }
 }
+// Add the authored regional corridors to the same graph used by the GPS. Roads are
+// sampled at regular intervals so routes follow their curves instead of cutting across hills.
+const legacyNodeCount = nodes.length;
+const regionalRoadNodes = [];
+for (const road of MASTER_MAP.roads) {
+  const roadIds = [];
+  for (let s = 1; s < road.points.length; s++) {
+    const [ax, az] = road.points[s - 1], [bx, bz] = road.points[s];
+    const length = Math.hypot(bx - ax, bz - az);
+    const steps = Math.max(1, Math.ceil(length / 25));
+    for (let k = s === 1 ? 0 : 1; k <= steps; k++) {
+      const t = k / steps;
+      roadIds.push(addNode(ax + (bx - ax) * t, az + (bz - az) * t));
+    }
+  }
+  for (let i = 1; i < roadIds.length; i++) link(roadIds[i - 1], roadIds[i]);
+  regionalRoadNodes.push({ id: road.id, ids: roadIds });
+}
+
+// Join road crossings and close endpoints to the existing prototype/ghat network.
+// A small tolerance avoids accidentally joining parallel roads that merely run nearby.
+for (let r = 0; r < regionalRoadNodes.length; r++) {
+  const current = regionalRoadNodes[r];
+  for (let s = r + 1; s < regionalRoadNodes.length; s++) {
+    const other = regionalRoadNodes[s];
+    for (const a of current.ids) for (const b of other.ids) {
+      const dx = nodes[a].x - nodes[b].x, dz = nodes[a].z - nodes[b].z;
+      if (dx * dx + dz * dz < 24 * 24) link(a, b);
+    }
+  }
+  for (const endpoint of [current.ids[0], current.ids[current.ids.length - 1]]) {
+    let best = -1, bestD2 = 180 * 180;
+    for (let i = 0; i < legacyNodeCount; i++) {
+      const dx = nodes[i].x - nodes[endpoint].x, dz = nodes[i].z - nodes[endpoint].z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < bestD2) { bestD2 = d2; best = i; }
+    }
+    if (best >= 0) link(endpoint, best);
+  }
+}
+
 const nearest = (x, z) => { let b = 0, bd = 1e12; nodes.forEach((n, i) => { const d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; b = i; } }); return b; };
 
 export function findRoute(x0, z0, x1, z1) {
@@ -27,10 +69,10 @@ export function findRoute(x0, z0, x1, z1) {
   dist[a] = 0;
   for (let k = 0; k < nodes.length; k++) {
     let u = -1; for (let i = 0; i < nodes.length; i++) if (!done[i] && (u < 0 || dist[i] < dist[u])) u = i;
-    if (u < 0 || u === b) break; done[u] = true;
+    if (u < 0 || dist[u] >= 1e12 || u === b) break; done[u] = true;
     for (const [v, w] of adj[u]) if (dist[u] + w < dist[v]) { dist[v] = dist[u] + w; prev[v] = u; }
   }
-  const path = []; for (let u = b; u >= 0; u = prev[u]) path.unshift({ x: nodes[u].x, z: nodes[u].z });
+  const path = []; if (dist[b] < 1e12) for (let u = b; u >= 0; u = prev[u]) path.unshift({ x: nodes[u].x, z: nodes[u].z });
   return [{ x: x0, z: z0 }, ...path, { x: x1, z: z1 }];
 }
 
