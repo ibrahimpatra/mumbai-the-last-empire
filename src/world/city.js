@@ -1,14 +1,47 @@
 // The base city grid: textured asphalt, distinct building plots, green parks,
 // a readable street network, rooftop detail, trees and street lighting.
 import * as T from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PI, rnd } from '../core/util.js';
 import { P, N, W } from '../core/config.js';
 import { scene } from '../core/engine.js';
 import { boxes } from '../core/state.js';
 import { std, plane, bmats, dmats, nightFx } from './materials.js';
+import { buildAutoRickshaw, buildChaiCart, buildBestBusShelter } from './mumbai_street_assets.js';
 
 export const parks = [];
 const trees = [];
+const cityModels = [];
+const cityProps = new Map();
+const cityModelPaths = [
+ 'assets/buildings/citykit/low_building.glb','assets/buildings/citykit/low_wide.glb',
+ 'assets/buildings/citykit/large_building.glb','assets/buildings/citykit/skyscraper.glb',
+ 'assets/buildings/citypack/apartment_building.glb','assets/buildings/citypack/hotel_building.glb',
+ 'assets/buildings/citypack/town_house.glb','assets/buildings/citypack/bar.glb',
+ 'assets/buildings/big_building.glb','assets/buildings/large_building_a.glb',
+ 'assets/buildings/large_building_b.glb','assets/buildings/skyscraper.glb'
+];
+const cityPropPaths = ['assets/props/palm_trees.glb','assets/props/trees.glb','assets/props/traffic_light.glb'];
+export async function loadCityModels() {
+ const loader = new GLTFLoader();
+ const allPaths = [...cityModelPaths, ...cityPropPaths];
+ await Promise.all(allPaths.map(async path => { try {
+  const model=(await loader.loadAsync(import.meta.env.BASE_URL+path)).scene;
+  model.updateMatrixWorld(true);
+  const bounds=new T.Box3().setFromObject(model), size=bounds.getSize(new T.Vector3()), center=bounds.getCenter(new T.Vector3());
+  model.position.set(-center.x,-bounds.min.y,-center.z);
+  model.traverse(o=>{if(o.isMesh){
+   o.castShadow=!path.startsWith('assets/buildings/');o.receiveShadow=true;
+   const mats=Array.isArray(o.material)?o.material:[o.material];
+   mats.forEach(m=>{if(m && m.color){m.color.multiplyScalar(path.startsWith('assets/buildings/')?0.84:0.92);m.roughness=Math.max(m.roughness??0.8,0.62);m.metalness=Math.min(m.metalness??0,0.2);m.needsUpdate=true;}});
+  }});
+  const entry={model,size,path};
+  if (path.startsWith('assets/props/')) cityProps.set(path.split('/').pop().replace('.glb',''),entry);
+  else cityModels.push(entry);
+ } catch(e){console.warn('[city] model unavailable',path,e);} }));
+ console.info('[city] authored architecture loaded:',cityModels.length,'existing prop packs loaded:',[...cityProps.keys()].join(', '));
+}
+
 // Blocks that a landmark module wants to build itself: key "i,j,ox,oz"
 export const reserved = new Set();
 export const reserve = (i, j, ox, oz) => reserved.add(`${i},${j},${ox},${oz}`);
@@ -78,18 +111,22 @@ export function buildCity() {
     scene.add(a, b);
   }
 
-  // Zebra crossings at every major junction: one instanced draw call for the city.
+  // Muted zebra crossings at selected major junctions. The previous version
+  // painted every intersection with four broad sets of near-white stripes;
+  // the player spawns beside one, so camera turns made the road look washed out.
   const crossingPositions = [];
   for (let k = 0; k <= N; k++) for (let l = 0; l <= N; l++) {
-    for (const side of [-1, 1]) for (let s = 0; s < 6; s++) {
-      const offset = side * (3.1 + s * 0.72);
-      crossingPositions.push([k * P, 0.035, l * P + offset, 0]);
-      crossingPositions.push([k * P + offset, 0.035, l * P, PI / 2]);
+    const major = ((k % 2 === 1 && l % 2 === 1) || (k === 0 && l === 0));
+    if (!major) continue;
+    for (let s = 0; s < 5; s++) {
+      const offset = 3.0 + s * 0.64;
+      crossingPositions.push([k * P, 0.018, l * P + offset, 0]);
+      crossingPositions.push([k * P + offset, 0.018, l * P, PI / 2]);
     }
   }
   const stripes = new T.InstancedMesh(
-    new T.BoxGeometry(11.5, 0.025, 0.38),
-    new T.MeshBasicMaterial({ color: 0xb8b9b4 }),
+    new T.BoxGeometry(7.4, 0.015, 0.17),
+    new T.MeshStandardMaterial({ color: 0x697577, roughness: 1, transparent: true, opacity: 0.68, depthWrite: false }),
     crossingPositions.length
   );
   const crossObject = new T.Object3D();
@@ -131,20 +168,30 @@ export function buildCity() {
       const mi = Math.floor(rnd() * 5);
       if (isReserved) continue;
       const h = i === 0 && ox < 0 ? Math.min(h0, 36) : h0;
-      const g = new T.BoxGeometry(w, h, d), uv = g.attributes.uv;
-      for (let k = 0; k < uv.count; k++) uv.setXY(k, (uv.getX(k) * w) / 9, (uv.getY(k) * h) / 9);
-      const m = new T.Mesh(g, bmats[mi]);
-      m.position.set(x, h / 2 + 0.3, z);
-      m.castShadow = m.receiveShadow = true;
-      m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m);
+      let actualHeight = h, m;
+      if (cityModels.length && rnd() < 0.28 && !(i === 0 && ox < 0)) {
+        const pool = cityModels.filter(e => h > 48 ? /skyscraper|large_building|hotel/i.test(e.path) : h > 28 ? /apartment|large_building|low_wide/i.test(e.path) : /low_building|town_house|low_wide/i.test(e.path));
+        const list = pool.length ? pool : cityModels, entry = list[Math.floor(rnd() * list.length)];
+        const model = entry.model.clone(true);
+        const scale = Math.min(22 / Math.max(entry.size.x, entry.size.z, 0.001), h / Math.max(entry.size.y, 0.001));
+        model.scale.setScalar(scale); actualHeight = entry.size.y * scale;
+        m = new T.Group(); m.add(model);
+        m.position.set(x, 0.3, z); m.rotation.y = Math.floor(rnd() * 4) * Math.PI / 2;
+        scene.add(m);
+      } else {
+        const g = new T.BoxGeometry(w, h, d), uv = g.attributes.uv;
+        for (let k = 0; k < uv.count; k++) uv.setXY(k, (uv.getX(k) * w) / 9, (uv.getY(k) * h) / 9);
+        m = new T.Mesh(g, bmats[mi]); m.position.set(x, h / 2 + 0.3, z);
+        m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m);
+      }
 
       // Flat roofs, water tanks and small service units break up the box skyline.
-      roofData.push([x, h + 0.43, z, w + 0.7, d + 0.7]);
+      roofData.push([x, actualHeight + 0.43, z, w + 0.7, d + 0.7]);
       if (rnd() < 0.58) {
         const s = 0.75 + rnd() * 0.45;
-        tankData.push([x + w * 0.2, h + 1.45, z - d * 0.2, s]);
+        tankData.push([x + w * 0.2, actualHeight + 1.45, z - d * 0.2, s]);
       }
-      if (rnd() < 0.5) acData.push([x - w * 0.22, h + 0.78, z + d * 0.18]);
+      if (rnd() < 0.5) acData.push([x - w * 0.22, actualHeight + 0.78, z + d * 0.18]);
 
       if (i === 0 && ox < 0) {  // Art Deco setbacks along Marine Drive
         m.material = dmats[(j + i) % 5];
@@ -210,4 +257,51 @@ export function buildCity() {
   lp.frustumCulled = lh.frustumCulled = false;
   scene.add(lp, lh);
   nightFx.lampMats.push(lh.material);
+  addMumbaiStreetLife();
+}
+
+// Spawn original, reusable Mumbai street props plus the repository's existing GLB prop packs.
+function addMumbaiStreetLife() {
+  const placeGLB = (name, x, z, targetHeight, rotation = 0) => {
+    const entry = cityProps.get(name);
+    if (!entry || entry.size.y < 0.001) return null;
+    const model = entry.model.clone(true);
+    model.scale.setScalar(targetHeight / entry.size.y);
+    model.traverse(o => { if (o.isMesh) { o.castShadow = name === 'traffic_light'; o.receiveShadow = true; } });
+    const instance = new T.Group();
+    instance.add(model);
+    instance.position.set(x, 0.035, z);
+    instance.rotation.y = rotation;
+    scene.add(instance);
+    return instance;
+  };
+
+  // Use the existing palm and broadleaf tree packs in parks and along the west edge.
+  const broadleaf = cityProps.get('trees');
+  parks.forEach(([x, z], i) => {
+    if (broadleaf && i % 4 === 0) placeGLB('trees', x + (i % 3 - 1) * 4, z + (i % 4 - 1.5) * 3, 6.2 + (i % 3) * 0.6, (i % 4) * Math.PI / 2);
+  });
+  for (let i = 0; i < 6; i++) placeGLB('palm_trees', 13.5, 22 + i * 92, 8.4, i % 2 ? 0.12 : -0.12);
+
+  // Traffic-light GLB packs are now used at a handful of visible junctions.
+  const signals = [[1,1,0],[3,3,Math.PI/2],[5,5,Math.PI],[7,1,-Math.PI/2]];
+  signals.forEach(([i,j,r]) => placeGLB('traffic_light', i * P + 9.5, j * P + 9.5, 5.4, r));
+
+  // Three original, reusable Indian street assets: autos, cutting-chai carts and BEST shelters.
+  const autos = [[79,96,Math.PI],[289,306,-Math.PI/2],[429,376,0]];
+  autos.forEach(([x,z,r]) => {
+    const g = buildAutoRickshaw(); g.position.set(x,0.04,z); g.rotation.y=r; scene.add(g);
+    boxes.push({x,z,hw:0.9,hd:1.25});
+  });
+  const carts = [[154,143,Math.PI/2]];
+  carts.forEach(([x,z,r]) => {
+    const g = buildChaiCart(); g.position.set(x,0.04,z); g.rotation.y=r; scene.add(g);
+    boxes.push({x,z,hw:0.95,hd:0.62});
+  });
+  const shelters = [[79,240,Math.PI/2]];
+  shelters.forEach(([x,z,r]) => {
+    const g = buildBestBusShelter(); g.position.set(x,0.04,z); g.rotation.y=r; scene.add(g);
+    boxes.push({x,z,hw:1.45,hd:0.95});
+  });
+  console.info('[city] placed Mumbai street assets: 3 autos, 1 chai cart, 1 BEST shelter, existing palms/trees/signals');
 }

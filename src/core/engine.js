@@ -9,7 +9,7 @@ ren.shadowMap.type = T.PCFSoftShadowMap;
 // values straight to the display washes out the intended material/sky palette.
 ren.outputEncoding = T.sRGBEncoding;
 ren.toneMapping = T.ACESFilmicToneMapping;
-ren.toneMappingExposure = 0.92;
+ren.toneMappingExposure = 0.80;
 ren.physicallyCorrectLights = false;
 
 export const scene = new T.Scene();
@@ -17,7 +17,7 @@ scene.background = new T.Color(0x738c99);
 scene.fog = new T.Fog(0x738c99, 240, 1350);
 
 export const cam = new T.PerspectiveCamera(60, 1, 0.3, 1800);
-export const hemi = new T.HemisphereLight(0xc5d9e8, 0x34372c, 0.72);
+export const hemi = new T.HemisphereLight(0xc5d9e8, 0x34372c, 0.6);
 export const moon = new T.DirectionalLight(0x91a9d4, 0);
 moon.position.set(0.4, 1, 0.5);
 export const pool = [0, 1, 2, 3, 4, 5].map(() => {
@@ -25,8 +25,8 @@ export const pool = [0, 1, 2, 3, 4, 5].map(() => {
   scene.add(light);
   return light;
 });
-export const sun = new T.DirectionalLight(0xffffff, 1.15);
-sun.shadow.mapSize.set(2048, 2048);
+export const sun = new T.DirectionalLight(0xffffff, 1.0);
+sun.shadow.mapSize.set(1024, 1024);
 Object.assign(sun.shadow.camera, { left: -95, right: 95, top: 95, bottom: -95, near: 10, far: 650 });
 sun.shadow.bias = -0.00045;
 sun.shadow.normalBias = 0.025;

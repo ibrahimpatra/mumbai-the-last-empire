@@ -4,7 +4,20 @@
 export const ASSETS = {
   character: 'assets/characters/aarav.glb',
   animations: {},
-  buildings: [],
+  buildings: [
+    'assets/buildings/citykit/low_building.glb',
+    'assets/buildings/citykit/low_wide.glb',
+    'assets/buildings/citykit/large_building.glb',
+    'assets/buildings/citykit/skyscraper.glb',
+    'assets/buildings/citypack/apartment_building.glb',
+    'assets/buildings/citypack/hotel_building.glb',
+    'assets/buildings/citypack/town_house.glb',
+    'assets/buildings/citypack/bar.glb',
+    'assets/buildings/big_building.glb',
+    'assets/buildings/large_building_a.glb',
+    'assets/buildings/large_building_b.glb',
+    'assets/buildings/skyscraper.glb',
+  ],
   vehicles: [
     'assets/vehicles/nissan_gtr.glb',
     'assets/vehicles/nissan_180mx.glb',
