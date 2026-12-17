@@ -13,12 +13,14 @@ import { MASTER_MAP } from '../world/map_layout.js';
 
 const root = $('bigmap'), cv = $('bm'), g = cv.getContext('2d'), list = $('bmlist');
 const { x0: WX0, x1: WX1, z0: WZ0, z1: WZ1 } = MASTER_MAP.extent;
-let open = false, cx = 4500, cz = 2500, zoom = 0.08, drag = null, moved = false;
+let open = false, cx = 4500, cz = 2500, zoom = 0.074, drag = null, moved = false;
+const MAP_PANEL_WIDTH = 310;
+const mapViewCenterX = () => (cv.width - MAP_PANEL_WIDTH) / 2;
 export const bigMapOpen = () => open;
 
-const sx = (x) => (x - cx) * zoom + cv.width / 2;
+const sx = (x) => (x - cx) * zoom + mapViewCenterX();
 const sz = (z) => (z - cz) * zoom + cv.height / 2;
-const wx = (X) => (X - cv.width / 2) / zoom + cx;
+const wx = (X) => (X - mapViewCenterX()) / zoom + cx;
 const wz = (Y) => (Y - cv.height / 2) / zoom + cz;
 const rgba = (hex, alpha) => {
   const n = parseInt(hex.slice(1), 16);
@@ -141,22 +143,18 @@ function drawRoadsAndTransport() {
 }
 function drawMapChrome() {
   // North arrow, map title, scale and status legend.
-  g.fillStyle='rgba(12,22,29,.78)';g.fillRect(16,16,260,52);
-  g.fillStyle='#f3d18a';g.font='700 16px Rajdhani,system-ui';g.textAlign='left';g.textBaseline='middle';
-  g.fillText(MASTER_MAP.title,28,34);
-  g.fillStyle='#e9eee2';g.font='600 11px Rajdhani,system-ui';
-  g.fillText('MASTER PLAN · ~120 KM² · 1 WORLD UNIT = 1 METRE',28,53);
-  g.fillStyle='rgba(12,22,29,.72)';g.fillRect(cv.width-124,16,108,86);
-  g.fillStyle='#fff';g.textAlign='center';g.font='700 13px Rajdhani,system-ui';g.fillText('N',cv.width-70,32);
-  g.beginPath();g.moveTo(cv.width-70,40);g.lineTo(cv.width-80,72);g.lineTo(cv.width-70,66);g.lineTo(cv.width-60,72);g.closePath();g.fill();
+  const mapRight = cv.width - MAP_PANEL_WIDTH;
+  g.fillStyle='rgba(12,22,29,.72)';g.fillRect(mapRight-120,16,108,86);
+  g.fillStyle='#fff';g.textAlign='center';g.font='700 13px Rajdhani,system-ui';g.fillText('N',mapRight-66,32);
+  g.beginPath();g.moveTo(mapRight-66,40);g.lineTo(mapRight-76,72);g.lineTo(mapRight-66,66);g.lineTo(mapRight-56,72);g.closePath();g.fill();
   const px=1000*zoom, bx=28, by=cv.height-34;
   g.fillStyle='rgba(12,22,29,.75)';g.fillRect(bx-10,by-22,Math.max(112,px+24),30);
   g.fillStyle='#f4ead1';g.fillRect(bx,by-7,px,3);g.fillRect(bx,by-10,2,9);g.fillRect(bx+px-2,by-10,2,9);
   g.font='600 10px Rajdhani,system-ui';g.textAlign='left';g.fillText('1 km',bx,by-13);
-  g.fillStyle='rgba(12,22,29,.76)';g.fillRect(cv.width-260,cv.height-58,244,42);
+  g.fillStyle='rgba(12,22,29,.76)';g.fillRect(mapRight-260,cv.height-58,244,42);
   g.font='600 10px Rajdhani,system-ui';g.fillStyle='#e9eee2';g.textAlign='left';
-  g.fillText('SOLID = CURRENT PROTOTYPE   DASHED = PLANNED',cv.width-250,cv.height-39);
-  g.fillStyle='#f1d18a';g.fillText('MOUSE: PAN / WHEEL: ZOOM   C: PLAYER   V: FULL MAP',cv.width-250,cv.height-24);
+  g.fillText('SOLID = CURRENT PROTOTYPE   DASHED = PLANNED',mapRight-250,cv.height-39);
+  g.fillStyle='#f1d18a';g.fillText('MOUSE: PAN / WHEEL: ZOOM   C: PLAYER   V: FULL MAP',mapRight-250,cv.height-24);
   label('ARABIAN SEA',-900,1500,14,'#d4edf1');
   label('WESTERN GHATS',5550,2600,15,'#f2f1d9');
   label('MIRA BAY',1650,-1150,20,'#fff1d2');
@@ -214,7 +212,7 @@ export function toggleMap(force){
   if(!S.started)return;
   if(!open&&(S.phone||S.lock))return;
   open=force??!open;S.phone=open;S.lock=open;root.style.display=open?'block':'none';
-  if(open){size();buildList();cx=(WX0+WX1)/2;cz=(WZ0+WZ1)/2;zoom=0.08;unlockPointer();draw();}
+  if(open){size();buildList();cx=(WX0+WX1)/2;cz=(WZ0+WZ1)/2;zoom=0.074;unlockPointer();draw();}
   else lockPointer();
 }
 addEventListener('resize',()=>open&&size());
@@ -224,7 +222,7 @@ addEventListener('keydown',e=>{
   if(!open)return;
   if(e.code==='Escape')toggleMap(false);
   if(e.code==='KeyC'){cx=S.pxv??pl.x;cz=S.pzv??pl.z;zoom=.85;}
-  if(e.code==='KeyV'){cx=(WX0+WX1)/2;cz=(WZ0+WZ1)/2;zoom=.08;}
+  if(e.code==='KeyV'){cx=(WX0+WX1)/2;cz=(WZ0+WZ1)/2;zoom=.074;}
   if(e.code==='Backspace')clearWaypoint();
 });
 cv.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY};moved=false;});
