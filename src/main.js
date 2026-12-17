@@ -36,6 +36,8 @@ import { scanAssets } from './assets/loader.js';
 import { loadCityModels } from './world/city.js';
 import { buildRegionalRoads } from './world/regional_roads.js';
 import { buildDistrictBoundaries } from './world/district_network.js';
+import { buildDistrictNeighbourhoods } from './world/district_neighbourhoods.js';
+import { buildHighwaySigns } from './world/highway_signage.js';
 
 // ---------- build the world (landmarks must be reserved before the city is generated) ----------
 let bandra, bazaar, rail;
@@ -47,6 +49,8 @@ async function boot() {
   buildTerrain();
   buildRegionalRoads();
   buildDistrictBoundaries();
+  buildDistrictNeighbourhoods();
+  buildHighwaySigns();
   buildMarine();
   bandra = buildBandra();
   bazaar = buildBazaar();
