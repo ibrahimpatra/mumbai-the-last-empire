@@ -86,58 +86,82 @@ const tankMat = std(0x737a78, 0.78);
 const acMat = std(0x4d5353, 0.9);
 
 export function buildCity() {
-  // Continuous dark road bed. Individual plots below now carry their own surface
-  // instead of one pale slab covering nearly the whole city.
-  const asphalt = new T.Mesh(new T.PlaneGeometry(W, W), asphaltMat);
-  asphalt.rotation.x = -PI / 2;
-  asphalt.position.set(W / 2, -0.005, W / 2);
-  asphalt.receiveShadow = true;
-  scene.add(asphalt);
+  // Organic street plan: junctions are deliberately offset and the streets are
+  // curved between them. The old full-width asphalt slab and ruler-straight
+  // grid lines made the entire city read like a square board.
+  const junctions = Array.from({ length: N + 1 }, (_, i) =>
+    Array.from({ length: N + 1 }, (_, j) => {
+      const edge = i === 0 || j === 0 || i === N || j === N;
+      const seed = i * 97.13 + j * 53.71;
+      const jitterX = edge ? 0 : Math.sin(seed + 1.7) * 5.8 + Math.sin(seed * 0.37) * 2.1;
+      const jitterZ = edge ? 0 : Math.cos(seed + 4.2) * 5.8 + Math.cos(seed * 0.29) * 2.1;
+      return new T.Vector3(i * P + jitterX, 0, j * P + jitterZ);
+    })
+  );
 
-  // Dashed centre lines on the north/south and east/west streets.
-  const dash = document.createElement('canvas');
-  dash.width = 4; dash.height = 32;
-  const dc = dash.getContext('2d');
-  dc.fillStyle = '#d5b94c'; dc.fillRect(0, 0, 4, 13);
-  const dtex = new T.CanvasTexture(dash);
-  dtex.wrapT = dtex.wrapS = T.RepeatWrapping;
-  dtex.repeat.set(1, W / 8);
-  const lineM = new T.MeshBasicMaterial({ map: dtex, transparent: true, depthWrite: false });
-  for (let k = 0; k <= N; k++) {
-    const g = new T.PlaneGeometry(0.22, W); g.rotateX(-PI / 2);
-    const a = new T.Mesh(g, lineM), b = a.clone();
-    a.position.set(k * P, 0.018, W / 2);
-    b.rotation.y = PI / 2; b.position.set(W / 2, 0.018, k * P);
-    scene.add(a, b);
+  const roadMaterial = new T.MeshStandardMaterial({ map: asphaltMap, roughness: 0.97, metalness: 0.01 });
+  const lineMaterial = new T.MeshBasicMaterial({ color: 0xd8cda9, transparent: true, opacity: 0.72, depthWrite: false });
+  const roadCurve = (points, width, material, markings = false) => {
+    const curve = new T.CatmullRomCurve3(points, false, 'centripetal');
+    const samples = Math.max(24, Math.ceil(curve.getLength() / 7));
+    const positions = [], indices = [];
+    for (let k = 0; k <= samples; k++) {
+      const t = k / samples, p = curve.getPoint(t), tangent = curve.getTangent(t);
+      const len = Math.hypot(tangent.x, tangent.z) || 1;
+      const nx = -tangent.z / len, nz = tangent.x / len;
+      positions.push(p.x + nx * width * 0.5, 0.035, p.z + nz * width * 0.5);
+      positions.push(p.x - nx * width * 0.5, 0.035, p.z - nz * width * 0.5);
+      if (k < samples) { const q = k * 2; indices.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
+      if (markings && k % 9 === 0 && k < samples) {
+        const dash = new T.Mesh(new T.BoxGeometry(0.18, 0.025, 3.1), lineMaterial);
+        dash.position.set(p.x, 0.065, p.z);
+        dash.rotation.y = Math.atan2(tangent.x, tangent.z);
+        scene.add(dash);
+      }
+    }
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(indices); geometry.computeVertexNormals();
+    const mesh = new T.Mesh(geometry, material);
+    mesh.receiveShadow = true; mesh.frustumCulled = false; scene.add(mesh);
+  };
+
+  // Each street follows a different gently wandering alignment. Junctions are
+  // shared so intersections still meet cleanly, while blocks become skewed.
+  for (let i = 0; i <= N; i++) {
+    roadCurve(junctions[i], i === 0 || i === N ? 10.5 : 8.2, roadMaterial, true);
+  }
+  for (let j = 0; j <= N; j++) {
+    roadCurve(junctions.map(row => row[j]), j === 0 || j === N ? 10.5 : 8.2, roadMaterial, true);
   }
 
-  // Muted zebra crossings at selected major junctions. The previous version
-  // painted every intersection with four broad sets of near-white stripes;
-  // the player spawns beside one, so camera turns made the road look washed out.
+  // Uneven blocks produce angled plot lines and non-identical street frontages.
   const crossingPositions = [];
-  for (let k = 0; k <= N; k++) for (let l = 0; l <= N; l++) {
-    const major = ((k % 2 === 1 && l % 2 === 1) || (k === 0 && l === 0));
-    if (!major) continue;
-    for (let s = 0; s < 5; s++) {
-      const offset = 3.0 + s * 0.64;
-      crossingPositions.push([k * P, 0.018, l * P + offset, 0]);
-      crossingPositions.push([k * P + offset, 0.018, l * P, PI / 2]);
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
+    if (!((i % 2 === 1 && j % 2 === 1) || (i === 0 && j === 0))) continue;
+    const p = junctions[i][j];
+    const east = junctions[Math.min(N, i + 1)][j].clone().sub(p);
+    const south = junctions[i][Math.min(N, j + 1)].clone().sub(p);
+    const angleX = Math.atan2(east.z, east.x);
+    const angleZ = Math.atan2(south.x, south.z);
+    for (let q = 0; q < 5; q++) {
+      const offset = 3.2 + q * 0.68;
+      crossingPositions.push([p.x + Math.sin(angleZ) * offset, 0.075, p.z + Math.cos(angleZ) * offset, angleX]);
+      crossingPositions.push([p.x + Math.sin(angleX) * offset, 0.075, p.z + Math.cos(angleX) * offset, angleZ]);
     }
   }
   const stripes = new T.InstancedMesh(
-    new T.BoxGeometry(7.4, 0.015, 0.17),
-    new T.MeshStandardMaterial({ color: 0x697577, roughness: 1, transparent: true, opacity: 0.68, depthWrite: false }),
+    new T.BoxGeometry(7.0, 0.015, 0.16),
+    new T.MeshStandardMaterial({ color: 0x697577, roughness: 1, transparent: true, opacity: 0.62, depthWrite: false }),
     crossingPositions.length
   );
   const crossObject = new T.Object3D();
   crossingPositions.forEach((p, i) => {
     crossObject.position.set(p[0], p[1], p[2]);
-    crossObject.rotation.set(0, p[3], 0);
-    crossObject.updateMatrix();
+    crossObject.rotation.set(0, p[3], 0); crossObject.updateMatrix();
     stripes.setMatrixAt(i, crossObject.matrix);
   });
-  stripes.frustumCulled = false;
-  scene.add(stripes);
+  stripes.frustumCulled = false; scene.add(stripes);
 
   const roofData = [], tankData = [], acData = [];
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
@@ -150,7 +174,7 @@ export function buildCity() {
 
       // A separate plot keeps the road grid visible and lets parks read as parks.
       const plot = new T.Mesh(new T.BoxGeometry(27.2, 0.12, 27.2), park ? parkMat : concreteMat);
-      plot.position.set(x, 0.025, z);
+      plot.position.set(x, 0.025, z);\n      plot.rotation.y = Math.atan2(axisX.z, axisX.x);
       plot.receiveShadow = true;
       scene.add(plot);
 
@@ -163,7 +187,7 @@ export function buildCity() {
         continue;
       }
 
-      const w = 17 + rnd() * 6, d = 17 + rnd() * 6;
+      const w = 15 + rnd() * 8, d = 15 + rnd() * 8;
       const h0 = 14 + rnd() * rnd() * 85 * (1.1 - (j / N) * 0.6);
       const mi = Math.floor(rnd() * 5);
       if (isReserved) continue;
@@ -176,7 +200,7 @@ export function buildCity() {
         const scale = Math.min(22 / Math.max(entry.size.x, entry.size.z, 0.001), h / Math.max(entry.size.y, 0.001));
         model.scale.setScalar(scale); actualHeight = entry.size.y * scale;
         m = new T.Group(); m.add(model);
-        m.position.set(x, 0.3, z); m.rotation.y = Math.floor(rnd() * 4) * Math.PI / 2;
+        m.position.set(x, 0.3, z); m.rotation.y = Math.atan2(axisX.z, axisX.x) + Math.floor(rnd() * 4) * Math.PI / 2;
         scene.add(m);
       } else {
         const g = new T.BoxGeometry(w, h, d), uv = g.attributes.uv;
