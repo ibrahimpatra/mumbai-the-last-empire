@@ -7,22 +7,35 @@ import { P, N, W } from '../core/config.js';
 import { scene } from '../core/engine.js';
 import { boxes } from '../core/state.js';
 import { std, plane, bmats, dmats, nightFx } from './materials.js';
+import { buildAutoRickshaw, buildChaiCart, buildBestBusShelter } from './mumbai_street_assets.js';
 
 export const parks = [];
 const trees = [];
 const cityModels = [];
-const cityModelPaths = ['assets/buildings/citykit/low_building.glb','assets/buildings/citykit/low_wide.glb','assets/buildings/citykit/large_building.glb','assets/buildings/citykit/skyscraper.glb','assets/buildings/citypack/apartment_building.glb','assets/buildings/citypack/hotel_building.glb','assets/buildings/citypack/town_house.glb'];
+const cityProps = new Map();
+const cityModelPaths = [
+ 'assets/buildings/citykit/low_building.glb','assets/buildings/citykit/low_wide.glb',
+ 'assets/buildings/citykit/large_building.glb','assets/buildings/citykit/skyscraper.glb',
+ 'assets/buildings/citypack/apartment_building.glb','assets/buildings/citypack/hotel_building.glb',
+ 'assets/buildings/citypack/town_house.glb','assets/buildings/citypack/bar.glb',
+ 'assets/buildings/big_building.glb','assets/buildings/large_building_a.glb',
+ 'assets/buildings/large_building_b.glb','assets/buildings/skyscraper.glb'
+];
+const cityPropPaths = ['assets/props/palm_trees.glb','assets/props/trees.glb','assets/props/traffic_light.glb'];
 export async function loadCityModels() {
  const loader = new GLTFLoader();
- await Promise.all(cityModelPaths.map(async path => { try {
+ const allPaths = [...cityModelPaths, ...cityPropPaths];
+ await Promise.all(allPaths.map(async path => { try {
   const model=(await loader.loadAsync(import.meta.env.BASE_URL+path)).scene;
   model.updateMatrixWorld(true);
   const bounds=new T.Box3().setFromObject(model), size=bounds.getSize(new T.Vector3()), center=bounds.getCenter(new T.Vector3());
   model.position.set(-center.x,-bounds.min.y,-center.z);
   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
-  cityModels.push({model,size,path});
+  const entry={model,size,path};
+  if (path.startsWith('assets/props/')) cityProps.set(path.split('/').pop().replace('.glb',''),entry);
+  else cityModels.push(entry);
  } catch(e){console.warn('[city] model unavailable',path,e);} }));
- console.info('[city] authored building models loaded:',cityModels.length);
+ console.info('[city] authored architecture loaded:',cityModels.length,'existing prop packs loaded:',[...cityProps.keys()].join(', '));
 }
 
 // Blocks that a landmark module wants to build itself: key "i,j,ox,oz"
@@ -94,18 +107,22 @@ export function buildCity() {
     scene.add(a, b);
   }
 
-  // Zebra crossings at every major junction: one instanced draw call for the city.
+  // Muted zebra crossings at selected major junctions. The previous version
+  // painted every intersection with four broad sets of near-white stripes;
+  // the player spawns beside one, so camera turns made the road look washed out.
   const crossingPositions = [];
   for (let k = 0; k <= N; k++) for (let l = 0; l <= N; l++) {
-    for (const side of [-1, 1]) for (let s = 0; s < 6; s++) {
-      const offset = side * (3.1 + s * 0.72);
-      crossingPositions.push([k * P, 0.035, l * P + offset, 0]);
-      crossingPositions.push([k * P + offset, 0.035, l * P, PI / 2]);
+    const major = ((k % 2 === 1 && l % 2 === 1) || (k === 0 && l === 0));
+    if (!major) continue;
+    for (const side of [-1, 1]) for (let s = 0; s < 5; s++) {
+      const offset = side * (3.0 + s * 0.64);
+      crossingPositions.push([k * P, 0.018, l * P + offset, 0]);
+      crossingPositions.push([k * P + offset, 0.018, l * P, PI / 2]);
     }
   }
   const stripes = new T.InstancedMesh(
-    new T.BoxGeometry(11.5, 0.025, 0.38),
-    new T.MeshBasicMaterial({ color: 0xb8b9b4 }),
+    new T.BoxGeometry(8.8, 0.015, 0.2),
+    new T.MeshStandardMaterial({ color: 0x7e898a, roughness: 1, transparent: true, opacity: 0.78, depthWrite: false }),
     crossingPositions.length
   );
   const crossObject = new T.Object3D();
@@ -235,4 +252,48 @@ export function buildCity() {
   lp.frustumCulled = lh.frustumCulled = false;
   scene.add(lp, lh);
   nightFx.lampMats.push(lh.material);
+  addMumbaiStreetLife();
+}
+
+// Spawn original, reusable Mumbai street props plus the repository's existing GLB prop packs.
+function addMumbaiStreetLife() {
+  const placeGLB = (name, x, z, targetHeight, rotation = 0) => {
+    const entry = cityProps.get(name);
+    if (!entry || entry.size.y < 0.001) return null;
+    const model = entry.model.clone(true);
+    model.scale.setScalar(targetHeight / entry.size.y);
+    model.rotation.y = rotation;
+    model.position.set(x, 0.035, z);
+    model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    scene.add(model);
+    return model;
+  };
+
+  // Use the existing palm and broadleaf tree packs in parks and along the west edge.
+  const broadleaf = cityProps.get('trees');
+  parks.forEach(([x, z], i) => {
+    if (broadleaf && i % 2 === 0) placeGLB('trees', x + (i % 3 - 1) * 4, z + (i % 4 - 1.5) * 3, 6.2 + (i % 3) * 0.6, (i % 4) * Math.PI / 2);
+  });
+  for (let i = 0; i < 8; i++) placeGLB('palm_trees', 13.5, 22 + i * 70, 8.4, i % 2 ? 0.12 : -0.12);
+
+  // Traffic-light GLB packs are now used at a handful of visible junctions.
+  const signals = [[1,1,0],[3,3,Math.PI/2],[5,5,Math.PI],[7,1,-Math.PI/2],[1,5,Math.PI/2],[6,7,0]];
+  signals.forEach(([i,j,r]) => placeGLB('traffic_light', i * P + 9.5, j * P + 9.5, 5.4, r));
+
+  // Three original, reusable Indian street assets: autos, cutting-chai carts and BEST shelters.
+  const autos = [[86,118,Math.PI],[156,188,Math.PI/2],[296,330,-Math.PI/2],[438,390,0]];
+  autos.forEach(([x,z,r]) => {
+    const g = buildAutoRickshaw(); g.position.set(x,0.04,z); g.rotation.y=r; scene.add(g);
+    boxes.push({x,z,hw:0.9,hd:1.25});
+  });
+  const carts = [[154,143,Math.PI/2],[364,281,0]];
+  carts.forEach(([x,z,r]) => {
+    const g = buildChaiCart(); g.position.set(x,0.04,z); g.rotation.y=r; scene.add(g);
+    boxes.push({x,z,hw:0.95,hd:0.62});
+  });
+  const shelters = [[84,250,Math.PI/2],[364,420,0]];
+  shelters.forEach(([x,z,r]) => {
+    const g = buildBestBusShelter(); g.position.set(x,0.04,z); g.rotation.y=r; scene.add(g);
+    boxes.push({x,z,hw:1.45,hd:0.95});
+  });
 }
