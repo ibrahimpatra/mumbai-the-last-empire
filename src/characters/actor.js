@@ -25,10 +25,42 @@ export async function loadModels(onProgress) {
 }
 
 const Q = 'CharacterArmature|';
+// Clip names differ between Mixamo exports and marketplace GLBs. Resolve aliases
+// instead of silently dropping a perfectly usable animation.
 const CLIPS = {
-  aarav: { idle: 'idle', walk: 'walk', run: 'run', jump: 'jump', sit: 'sit', greet: 'greet', die: 'die', swim: 'swim' },
-  npc: { idle: Q + 'Idle', walk: Q + 'Walk', run: Q + 'Run', greet: Q + 'Wave', die: Q + 'Death', hit: Q + 'HitRecieve', hit2: Q + 'HitRecieve_2', punch: Q + 'Punch_Right', punch2: Q + 'Punch_Left', kick: Q + 'Kick_Left', talk: Q + 'Interact', roll: Q + 'Roll' },
+  aarav: {
+    idle: ['idle', 'Armature|Idle', 'CharacterArmature|Idle'], walk: ['walk', 'Walking'],
+    run: ['run', 'Running'], jump: ['jump', 'Jump'], sit: ['sit', 'Sitting Idle', 'Sitting'],
+    drive: ['drive', 'Driving', 'Steering'], stand: ['stand', 'Sit To Stand', 'Standing Up'],
+    greet: ['greet', 'wave', 'Waving'], talk: ['talk', 'Talking'], dance: ['dance', 'Dancing'],
+    die: ['die', 'Death'], swim: ['swim', 'Swimming'],
+  },
+  npc: {
+    idle: [Q + 'Idle', 'Idle'], walk: [Q + 'Walk', 'Walk'], run: [Q + 'Run', 'Run'],
+    greet: [Q + 'Wave', 'Wave'], die: [Q + 'Death', 'Death'], hit: [Q + 'HitRecieve', 'HitReceive'],
+    hit2: [Q + 'HitRecieve_2', 'HitReceive_2'], punch: [Q + 'Punch_Right', 'Punch Right'],
+    punch2: [Q + 'Punch_Left', 'Punch Left'], kick: [Q + 'Kick_Left', 'Kick Left'],
+    talk: [Q + 'Interact', 'Interact', 'Talking'], sit: ['Sitting', 'Sit'],
+    drive: ['Driving', 'Steering'], stand: ['Sit To Stand', 'Standing Up'], dance: ['Dancing', 'Dance'],
+    roll: [Q + 'Roll', 'Roll'],
+  },
 };
+const normalClipName = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+function findClip(animations, candidates) {
+  const names = Array.isArray(candidates) ? candidates : [candidates];
+  for (const candidate of names) {
+    const wanted = normalClipName(candidate);
+    const exact = animations.find((clip) => normalClipName(clip.name) === wanted);
+    if (exact) return exact;
+  }
+  for (const candidate of names) {
+    const wanted = normalClipName(String(candidate).split('|').pop());
+    if (wanted.length < 3) continue;
+    const match = animations.find((clip) => normalClipName(clip.name).endsWith(wanted));
+    if (match) return match;
+  }
+  return null;
+}
 const BONES = {   // role -> regex on the bone name with any "mixamorig9" prefix removed
   hips: /^(Hips|Body)$/, spine: /^(Spine|Abdomen)$/, chest: /^(Spine2|Torso)$/, head: /^Head$/,
   armL: /^(LeftArm|UpperArmL)$/, foreL: /^(LeftForeArm|LowerArmL)$/, armR: /^(RightArm|UpperArmR)$/, foreR: /^(RightForeArm|LowerArmR)$/,
@@ -67,15 +99,17 @@ export function makeActor(kind, opts = {}) {
   });
   const mixer = new T.AnimationMixer(scene), map = CLIPS[npc ? 'npc' : 'aarav'], actions = {};
   for (const [key, name] of Object.entries(map)) {
-    const clip = src.animations.find((a) => a.name === name); if (!clip) continue;
+    const clip = findClip(src.animations, name); if (!clip) continue;
     actions[key] = mixer.clipAction(clip);
   }
   const bn = {};
   scene.traverse((o) => { if (!o.isBone) return; const n = o.name.replace(/^mixamorig\d*:?/, ''); for (const k in BONES) if (!bn[k] && BONES[k].test(n)) bn[k] = o; });
+  const morphs = [];
+  scene.traverse((o) => { if (o.isMesh && o.morphTargetDictionary && o.morphTargetInfluences) morphs.push({ dictionary: o.morphTargetDictionary, influences: o.morphTargetInfluences }); });
   const c = {
-    isModel: true, kind, root, scene, mixer, actions, bn, cur: null, curKey: '', seed,
+    isModel: true, kind, root, scene, mixer, actions, bn, morphs, cur: null, curKey: '', seed,
     A: { t: Math.random() * 20, acc: 0, turn: 0, land: 0, em: 0, emTgt: 0, emote: null, emT: 0, seatStyle: 'car', headFree: false, hit: 0, punch: 0, punchKey: 'punch', gesture: null, lookYaw: 0, lookW: 0, ph: 0, w: 0, r: 0, air: 0, seat: 0, t0: 0, blink: 1 },
-    F: { cur: {}, tgt: {}, name: 'neutral', talk: 0, look: 0, talking: false },
+    F: { cur: { brow: 0, tilt: 0, smile: 0.12, open: 0, wide: 1 }, tgt: { brow: 0, tilt: 0, smile: 0.12, open: 0, wide: 1 }, name: 'neutral', talk: 0, look: 0, talking: false },
     dead: false, deadT: 0, bob: 0,
   };
   play(c, 'idle', 0);
@@ -130,8 +164,9 @@ export function animateActor(c, dt, sp, airborne, seated, steer) {
   if (c.dead) { key = 'die'; once = true; c.deadT += dt; }
   else if (A.hit > 0) { A.hit -= dt; key = 'hit'; once = true; }
   else if (A.punch > 0 && c.actions[A.punchKey]) { key = A.punchKey; speed = 1.5; once = true; }
-  else if (seated) { key = 'sit'; once = true; }
-  else if (airborne) { key = 'jump'; speed = 1.7; }
+  else if (seated) { key = A.seatStyle === 'car' && c.actions.drive ? 'drive' : 'sit'; }
+  else if (airborne) { key = 'jump'; speed = 1.15; }
+  else if ((A.emote === 'dance' || A.emote === 'dance2') && A.emTgt > 0 && c.actions.dance) key = 'dance';
   else if (A.gesture === 'wave' || (A.emote === 'wave' && A.emTgt > 0)) key = 'greet';
   else if (A.gesture === 'talk' && c.actions.talk) key = 'talk';
   else if (sp > 4.0) { key = 'run'; speed = clamp(sp / 5.2, 0.7, 1.4); }
@@ -156,4 +191,35 @@ export function animateActor(c, dt, sp, airborne, seated, steer) {
   if (A.gesture === 'talk' && !c.actions.talk) overlay(c, 'talk', A.t, 1);
   if (A.lookW > 0.01 && !seated) rot(c, c.bn.head, AX.y, A.lookYaw * A.lookW);
   c.scene.position.y = c.bob;
+  updateActorFace(c, dt);
+}
+
+// Drive facial morphs when a character asset provides them. Assets without face
+// morphs still get subtle head acting and gaze instead of pretending to animate a face.
+function updateActorFace(c, dt) {
+  const F = c.F, A = c.A, k = damp(10, dt);
+  for (const key of ['brow', 'tilt', 'smile', 'open', 'wide']) F.cur[key] = lerp(F.cur[key] ?? 0, F.tgt[key] ?? 0, k);
+  F.talk = lerp(F.talk || 0, F.talking ? 1 : 0, damp(12, dt));
+  A.blink = (A.blink ?? 2) - dt;
+  const blinking = A.blink < 0 && A.blink > -0.13;
+  if (A.blink < -0.13) A.blink = 2.2 + Math.random() * 3.2;
+  const talking = F.talk * (0.25 + 0.35 * Math.abs(Math.sin(A.t * 13)));
+  for (const mesh of c.morphs) {
+    for (const [name, index] of Object.entries(mesh.dictionary)) {
+      const n = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+      let value = null;
+      if (/blink|eyeclose/.test(n)) value = blinking ? 1 : 0;
+      else if (/mouthopen|jawopen|visemeaa|phonemeaa/.test(n)) value = Math.max(F.cur.open || 0, talking);
+      else if (/smile|mouthsmile/.test(n)) value = Math.max(0, F.cur.smile || 0);
+      else if (/frown|mouthsad/.test(n)) value = Math.max(0, -(F.cur.smile || 0));
+      else if (/browup|browinnerup/.test(n)) value = Math.max(0, F.cur.brow || 0);
+      else if (/browdown/.test(n)) value = Math.max(0, -(F.cur.brow || 0));
+      else if (/surprise|wideeye/.test(n)) value = Math.max(0, ((F.cur.wide || 1) - 1) * 2);
+      if (value !== null) mesh.influences[index] = lerp(mesh.influences[index] || 0, clamp(value, 0, 1), damp(14, dt));
+    }
+  }
+  if (c.bn.head) {
+    const expressionTilt = (F.cur.tilt || 0) * 0.08;
+    c.bn.head.rotation.z = lerp(c.bn.head.rotation.z, expressionTilt, damp(5, dt));
+  }
 }
