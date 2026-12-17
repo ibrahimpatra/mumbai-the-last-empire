@@ -6,6 +6,7 @@ import { scene } from '../core/engine.js';
 import { S, pl } from '../core/state.js';
 import { heightAt, ghatPoints } from './terrain.js';
 import { MASTER_MAP } from './map_layout.js';
+import { DISTRICT_ROADS } from './district_network.js';
 
 export const nav = { wp: null, pts: [], cum: [], len: 0, label: '' };
 
@@ -25,7 +26,7 @@ for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { if (i < N) link(L(i,
 // sampled at regular intervals so routes follow their curves instead of cutting across hills.
 const legacyNodeCount = nodes.length;
 const regionalRoadNodes = [];
-for (const road of MASTER_MAP.roads) {
+for (const road of [...MASTER_MAP.roads, ...DISTRICT_ROADS]) {
   const roadIds = [];
   for (let s = 1; s < road.points.length; s++) {
     const [ax, az] = road.points[s - 1], [bx, bz] = road.points[s];
