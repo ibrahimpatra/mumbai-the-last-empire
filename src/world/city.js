@@ -165,12 +165,13 @@ export function buildCity() {
       if (isReserved) continue;
       const h = i === 0 && ox < 0 ? Math.min(h0, 36) : h0;
       let actualHeight = h, m;
-      if (cityModels.length && rnd() < 0.46) {
+      if (cityModels.length && rnd() < 0.46 && !(i === 0 && ox < 0)) {
         const pool = cityModels.filter(e => h > 48 ? /skyscraper|large_building|hotel/i.test(e.path) : h > 28 ? /apartment|large_building|low_wide/i.test(e.path) : /low_building|town_house|low_wide/i.test(e.path));
         const list = pool.length ? pool : cityModels, entry = list[Math.floor(rnd() * list.length)];
-        m = entry.model.clone(true);
+        const model = entry.model.clone(true);
         const scale = Math.min(22 / Math.max(entry.size.x, entry.size.z, 0.001), h / Math.max(entry.size.y, 0.001));
-        m.scale.setScalar(scale); actualHeight = entry.size.y * scale;
+        model.scale.setScalar(scale); actualHeight = entry.size.y * scale;
+        m = new T.Group(); m.add(model);
         m.position.set(x, 0.3, z); m.rotation.y = Math.floor(rnd() * 4) * Math.PI / 2;
         scene.add(m);
       } else {
@@ -262,11 +263,13 @@ function addMumbaiStreetLife() {
     if (!entry || entry.size.y < 0.001) return null;
     const model = entry.model.clone(true);
     model.scale.setScalar(targetHeight / entry.size.y);
-    model.rotation.y = rotation;
-    model.position.set(x, 0.035, z);
     model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    scene.add(model);
-    return model;
+    const instance = new T.Group();
+    instance.add(model);
+    instance.position.set(x, 0.035, z);
+    instance.rotation.y = rotation;
+    scene.add(instance);
+    return instance;
   };
 
   // Use the existing palm and broadleaf tree packs in parks and along the west edge.
