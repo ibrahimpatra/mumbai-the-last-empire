@@ -8,7 +8,7 @@ import { scene } from '../core/engine.js';
 import { std } from './materials.js';
 import { pois } from '../core/state.js';
 
-export const BOUNDS = { x0: -58, x1: 2250, z0: -900, z1: 1500 };
+export const BOUNDS = { x0: -100, x1: 10500, z0: -2500, z1: 7500 };
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
 function vnoise(x, z) {
@@ -42,6 +42,39 @@ function roadInfo(x, z) {   // nearest road point -> [distance, road height]
 }
 
 export function heightAt(x, z) {
+  // Two broad airport platforms are kept deliberately level for future runway construction.
+  if (x >= 800 && x <= 2850 && z >= -2250 && z <= -1300) return 2.2;
+  if (x >= 7950 && x <= 10150 && z >= -2250 && z <= -1450) return 5.5;
+
+  if (x > 2250) {
+    // Western Ghats: a broad, asymmetric mountain spine with folded ridges and lower passes.
+    const mountainMask = sm(2850, 4050, x) * (1 - sm(7200, 8250, x));
+    const ridgeNoise = 1 - Math.abs(2 * fbm(x * 0.00135 + 11, z * 0.0015 + 2, 4) - 1);
+    const broadNoise = fbm(x * 0.0018 + 3, z * 0.0017 + 7, 4);
+    const ridgeLine = 0.58 + 0.22 * Math.sin(z * 0.00115) + 0.12 * Math.sin(z * 0.0027 + 1.4);
+    const spine = Math.max(0, 1 - Math.abs((x - (5650 + 420 * Math.sin(z * 0.0008))) / 2050));
+    let h = 12 + 16 * broadNoise + 12 * fbm(x * 0.009, z * 0.009, 3);
+    h += mountainMask * spine * (75 + 185 * (0.48 * ridgeNoise + 0.52 * ridgeLine * ridgeLine));
+    // A lower pass and valley floor through the central corridor.
+    const pass = Math.exp(-(((x - 6500) / 520) ** 2 + ((z - 80) / 1150) ** 2));
+    h -= pass * 48;
+    // Rural southern belt is rolling farmland, not a continuation of the mountain wall.
+    if (z > 2350) h = h * 0.45 + 9 + 10 * fbm(x * 0.0025, z * 0.0025, 3);
+    // Reservoir basins sit below their surrounding valley shoulders.
+    h -= 13 * Math.exp(-(((x - 6100) / 520) ** 2 + ((z + 1150) / 350) ** 2));
+    h -= 8 * Math.exp(-(((x - 7100) / 360) ** 2 + ((z - 2050) / 220) ** 2));
+    h = Math.max(1.5, h);
+    if (x < 3300) {
+      const legacyDx = Math.max(0, x - W), legacyDz = Math.max(0, -z, z - W), legacyD = Math.hypot(legacyDx, legacyDz);
+      const legacyRamp = sm(40, 300, legacyD);
+      const legacyM = fbm(x * 0.0042 + 3, z * 0.0042 + 7), legacyRidge = 1 - Math.abs(2 * fbm(x * 0.0031 + 11, z * 0.0031 + 2, 3) - 1);
+      const legacyAmp = 55 + 140 * Math.min(1, legacyD / 1100);
+      const legacy = legacyRamp * (14 + legacyAmp * (0.45 * legacyM + 0.55 * legacyRidge * legacyRidge)) + legacyRamp * 3.5 * fbm(x * 0.03, z * 0.03, 3);
+      return legacy + (h - legacy) * sm(2250, 3300, x);
+    }
+    return h;
+  }
+
   const dx = Math.max(0, x - W), dz = Math.max(0, -z, z - W), d = Math.hypot(dx, dz);
   if (d <= 0) return 0;
   const ramp = sm(40, 300, d);
@@ -59,7 +92,7 @@ export const ghatPoints = (every = 12) => rp.filter((_, i) => i % every === 0 ||
 export const groundAt = (x, z) => heightAt(x, z);
 
 export function buildTerrain() {
-  const step = 10, nx = Math.ceil((BOUNDS.x1 - BOUNDS.x0) / step), nz = Math.ceil((BOUNDS.z1 - BOUNDS.z0) / step);
+  const step = 35, nx = Math.ceil((BOUNDS.x1 - BOUNDS.x0) / step), nz = Math.ceil((BOUNDS.z1 - BOUNDS.z0) / step);
   const pos = new Float32Array((nx + 1) * (nz + 1) * 3), col = new Float32Array(pos.length), idx = [];
   const H = new Float32Array((nx + 1) * (nz + 1));
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
@@ -118,9 +151,12 @@ export function buildTerrain() {
   for (let n = 0; n < TN * 4 && tp.length < TN; n++) {
     const x = BOUNDS.x0 + 80 + rnd() * (BOUNDS.x1 - BOUNDS.x0 - 160), z = BOUNDS.z0 + rnd() * (BOUNDS.z1 - BOUNDS.z0);
     // cluster trees nearer the city so you see them, thinner far away
-    if (Math.hypot(x - 700, z - 300) > 150 + rnd() * 1300) continue;
+    const nearMira = Math.hypot(x - 700, z - 300) <= 150 + rnd() * 1300;
+    const inGhats = x > 3500 && x < 7700 && rnd() < 0.78;
+    const inRural = z > 2350 && rnd() < 0.18;
+    if (!nearMira && !inGhats && !inRural) continue;
     if (x < W + 30 && z > -30 && z < W + 30) continue;
-    const h = heightAt(x, z); if (h < 6 || h > 150) continue;
+    const h = heightAt(x, z); if (h < 6 || h > 260) continue;
     const dr = (x > 440 && x < 1760 && z > 60 && z < 600) ? roadInfo(x, z)[0] : 99; if (dr < 16) continue;
     if (Math.hypot(x - END.x, z - END.z) < 28) continue;
     const e = heightAt(x + 2, z) - h; if (Math.abs(e) > 1.4) continue;
