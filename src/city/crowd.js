@@ -14,6 +14,9 @@ import { setFace } from '../characters/animator.js';
 import { car } from '../vehicles/car.js';
 import { applyCarModel, CAR_KEYS } from '../vehicles/models.js';
 import { collide } from '../world/collision.js';
+import { warp } from '../world/layout.js';
+import { heightAt } from '../world/terrain.js';
+const _w = {}, _w2 = {};
 
 export const npcs = [], trf = [];
 const shirts = [0xc0392b, 0x27ae60, 0xf1c40f, 0x8e44ad, 0xecf0f1, 0xe67e22, 0x16a085];
@@ -63,7 +66,7 @@ export function updateCrowd(dt, px, pz) {
   S.hitT -= dt;
   const hs = Math.sin(car.h), hc = Math.cos(car.h);
   npcs.forEach((n, i) => {
-    n.x = n.ax ? n.line + n.off : n.p; n.z = n.ax ? n.p : n.line + n.off;
+    { const lx = n.ax ? n.line + n.off : n.p, lz = n.ax ? n.p : n.line + n.off; warp(lx, lz, _w); n.x = _w.x; n.z = _w.z; }
     const R = n.c.root; R.visible = Math.hypot(n.x - px, n.z - pz) < 120;
     if (!R.visible) return;
     if (n.down <= 0 && pl.mode === 'car' && Math.abs(car.v) > 2.5) {
@@ -106,15 +109,19 @@ export function updateCrowd(dt, px, pz) {
       n.c.A.acc = 0; animate(n.c, dt, n.v, false, false, 0);
     }
     if (n.down <= 0) {
-      const pedestrian = { x: n.ax ? n.line + n.off : n.p, z: n.ax ? n.p : n.line + n.off };
+      const lx = n.ax ? n.line + n.off : n.p, lz = n.ax ? n.p : n.line + n.off;
+      warp(lx, lz, _w); const pedestrian = { x: _w.x, z: _w.z }, ox = _w.x, oz = _w.z;
       if (collide(pedestrian, 0.55)) {
-        if (n.ax) { n.off = pedestrian.x - n.line; n.p = pedestrian.z; }
-        else { n.p = pedestrian.x; n.off = pedestrian.z - n.line; }
-        n.v = Math.min(n.v, 0.25);
+        const dx = pedestrian.x - ox, dz = pedestrian.z - oz;
+        if (n.ax) { n.off += dx; n.p += dz; } else { n.p += dx; n.off += dz; }
+        n.v = Math.min(n.v, 0.25); n.x = pedestrian.x; n.z = pedestrian.z;
       }
     }
-    R.position.set(n.ax ? n.line + n.off : n.p, 0.06 + n.fall * 0.18, n.ax ? n.p : n.line + n.off);
-    R.rotation.y = n.yaw; R.rotation.x = n.c.isModel ? 0 : (-n.fall * PI) / 2;
+    let yawFix = 0;
+    { const lx = n.ax ? n.line + n.off : n.p, lz = n.ax ? n.p : n.line + n.off, dx = n.ax ? 0 : n.d, dz = n.ax ? n.d : 0;
+      warp(lx + dx, lz + dz, _w2); warp(lx, lz, _w); yawFix = Math.atan2(_w2.x - _w.x, _w2.z - _w.z) - Math.atan2(dx, dz); }
+    R.position.set(n.x, heightAt(n.x, n.z) + 0.06 + n.fall * 0.18, n.z);
+    R.rotation.y = n.yaw + yawFix; R.rotation.x = n.c.isModel ? 0 : (-n.fall * PI) / 2;
   });
 
   trf.forEach((t, i) => {
@@ -128,15 +135,18 @@ export function updateCrowd(dt, px, pz) {
     chk(car.x, car.z, 2.4, 6.5); if (pl.mode === 'ground') chk(pl.x, pl.z, 1.7, 4.5);
     t.v += (lim - t.v) * damp(lim < t.v ? 3.5 : 0.9, dt); t.p += t.d * t.v * dt;
     if (t.p > W + 10) t.p = -10; if (t.p < -10) t.p = W + 10;
-    let x = t.ax ? t.line : t.p, z = t.ax ? t.p : t.line;
+    warp(t.ax ? t.line : t.p, t.ax ? t.p : t.line, _w); let x = _w.x, z = _w.z;
     const trafficPosition = { x, z };
     if (collide(trafficPosition, 1.22)) {
       // Move traffic onto the adjacent parallel lane instead of passing through a prop.
-      if (t.ax) { t.line = trafficPosition.z; t.p = trafficPosition.x; }
-      else { t.line = trafficPosition.x; t.p = trafficPosition.z; }
+      const ddx = trafficPosition.x - x, ddz = trafficPosition.z - z;
+      if (t.ax) { t.line += ddx; t.p += ddz; } else { t.line += ddz; t.p += ddx; }
       x = trafficPosition.x; z = trafficPosition.z; t.v = Math.min(t.v, 1.2);
     }
-    gp.set(x, 0, z); t.g.rotation.y = t.h;
+    { const lx = t.ax ? t.line : t.p, lz = t.ax ? t.p : t.line, dx2 = t.ax ? 0 : t.d, dz2 = t.ax ? t.d : 0;
+      warp(lx + dx2, lz + dz2, _w2); warp(lx, lz, _w);
+      t.g.rotation.y = t.h + Math.atan2(_w2.x - _w.x, _w2.z - _w.z) - Math.atan2(dx2, dz2); }
+    gp.set(x, heightAt(x, z), z);
     let dx = car.x - x, dz = car.z - z, d = Math.hypot(dx, dz);
     if (d < 3.4 && d > 0.01) { car.x += (dx / d) * (3.4 - d) * 0.5; car.z += (dz / d) * (3.4 - d) * 0.5; car.v *= 0.75; }
     if (pl.mode === 'ground') { dx = pl.x - x; dz = pl.z - z; d = Math.hypot(dx, dz); if (d < 1.6 && d > 0.01) { pl.x += (dx / d) * (1.6 - d); pl.z += (dz / d) * (1.6 - d); } }

@@ -4,6 +4,7 @@ import * as T from 'three';
 import { P, N } from '../core/config.js';
 import { scene } from '../core/engine.js';
 import { S, pl } from '../core/state.js';
+import { junction } from './layout.js';
 import { heightAt, ghatPoints } from './terrain.js';
 import { MASTER_MAP } from './map_layout.js';
 import { DISTRICT_ROADS } from './district_network.js';
@@ -14,7 +15,7 @@ export const nav = { wp: null, pts: [], cum: [], len: 0, label: '' };
 const nodes = [], adj = [];
 const addNode = (x, z) => { nodes.push({ x, z }); adj.push([]); return nodes.length - 1; };
 const link = (a, b) => { const d = Math.hypot(nodes[a].x - nodes[b].x, nodes[a].z - nodes[b].z); adj[a].push([b, d]); adj[b].push([a, d]); };
-for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) addNode(i * P, j * P);
+for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const q = junction(i, j); addNode(q.x, q.z); }
 const L = (i, j) => i * (N + 1) + j;
 for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { if (i < N) link(L(i, j), L(i + 1, j)); if (j < N) link(L(i, j), L(i, j + 1)); }
 {

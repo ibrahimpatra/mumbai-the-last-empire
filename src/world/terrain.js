@@ -41,6 +41,16 @@ function roadInfo(x, z) {   // nearest road point -> [distance, road height]
   return [best, bh];
 }
 
+// gentle rolling ground inside the city, with real hills; flattened around the hand-built landmarks
+const gauss = (x, z, cx, cz, r, h) => h * Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (2 * r * r));
+export function cityRelief(x, z) {
+  if (x < 40) return 0;
+  const dB = Math.hypot(x - 175, z - 105) - 62, dC = Math.max(Math.abs(x - 285) - 100, Math.abs(z - 245) - 70, 0), dG = Math.hypot(x - 560, z - 280) - 60;
+  const mask = sm(0, 45, Math.min(dB, dC, dG, x - 40));
+  if (mask <= 0) return 0;
+  const base = (fbm(x * 0.011 + 40, z * 0.011 + 9, 3) - 0.5) * 7;
+  return mask * (base + gauss(x, z, 110, 420, 62, 15) + gauss(x, z, 450, 120, 75, 20) + gauss(x, z, 330, 500, 60, 9));
+}
 export function heightAt(x, z) {
   // Two broad airport platforms are kept deliberately level for future runway construction.
   if (x >= 800 && x <= 2850 && z >= -2250 && z <= -1300) return 2.2;
@@ -76,11 +86,11 @@ export function heightAt(x, z) {
   }
 
   const dx = Math.max(0, x - W), dz = Math.max(0, -z, z - W), d = Math.hypot(dx, dz);
-  if (d <= 0) return 0;
-  const ramp = sm(40, 300, d);
+  if (d <= 0) return cityRelief(x, z);
+  const ramp = sm(40, 300, d), edgeH = cityRelief(Math.min(x, W), Math.max(0, Math.min(z, W))) * (1 - sm(0, 90, d));
   const m = fbm(x * 0.0042 + 3, z * 0.0042 + 7), ridge = 1 - Math.abs(2 * fbm(x * 0.0031 + 11, z * 0.0031 + 2, 3) - 1);
   const amp = 55 + 140 * Math.min(1, d / 1100);
-  let h = ramp * (14 + amp * (0.45 * m + 0.55 * ridge * ridge)) + ramp * 3.5 * fbm(x * 0.03, z * 0.03, 3);
+  let h = edgeH + ramp * (14 + amp * (0.45 * m + 0.55 * ridge * ridge)) + ramp * 3.5 * fbm(x * 0.03, z * 0.03, 3);
   if (x > 440 && x < 1760 && z > 60 && z < 600) {
     const [dr, ry] = roadInfo(x, z), w = 1 - sm(8, 70, dr);
     if (w > 0) h += (ry - h) * w;
@@ -98,7 +108,7 @@ export function buildTerrain() {
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     const x = BOUNDS.x0 + i * step, z = BOUNDS.z0 + j * step, k = j * (nx + 1) + i;
     const h = heightAt(x, z); H[k] = h;
-    pos[k * 3] = x; pos[k * 3 + 1] = h - 0.05; pos[k * 3 + 2] = z;
+    pos[k * 3] = x; pos[k * 3 + 1] = h - 0.05 - 0.55 * (1 - sm(0, 140, Math.hypot(Math.max(0, x - W), Math.max(0, -z, z - W)))); pos[k * 3 + 2] = z;
   }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; idx.push(a, c, b, b, c, d);

@@ -5,6 +5,7 @@ import { S, boxes, pois } from '../core/state.js';
 import { parks } from '../world/city.js';
 import { car } from '../vehicles/car.js';
 import { nav } from '../world/nav.js';
+import { LOTS, ROADS } from '../world/layout.js';
 
 const MX = (x) => (x + 80) * 0.5, MZ = (z) => (z + 30) * 0.5;
 const mc = $('mm').getContext('2d');
@@ -16,10 +17,10 @@ export function buildMinimap() {
   g.fillStyle = '#1d6fa5'; g.fillRect(0, 0, mapC.width, mapC.height);
   g.fillStyle = '#d8c48a'; g.fillRect(MX(-60), 0, 30, mapC.height);
   g.fillStyle = '#4f7a3a'; g.fillRect(MX(0), 0, mapC.width, mapC.height);
-  g.fillStyle = '#3b3d42'; g.fillRect(MX(0), MZ(0), W * 0.5, W * 0.5);
-  g.fillStyle = '#8a8a84'; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) g.fillRect(MX(i * P + 7), MZ(j * P + 7), 28, 28);
-  g.fillStyle = '#2f8a3e'; parks.forEach((p) => g.fillRect(MX(p[0] - 12), MZ(p[1] - 12), 12, 12));
-  g.fillStyle = 'rgba(30,30,40,.55)'; boxes.forEach((b) => g.fillRect(MX(b.x - b.hw), MZ(b.z - b.hd), b.hw, b.hd));
+  g.fillStyle = '#6b6f66'; g.fillRect(MX(0), MZ(0), W * 0.5, W * 0.5);
+  LOTS.forEach((l) => { g.save(); g.translate(MX(l.x), MZ(l.z)); g.rotate(-l.r); g.fillStyle = l.park ? '#2f8a3e' : '#8a8a84'; g.fillRect(-l.w / 4, -l.d / 4, l.w / 2, l.d / 2); g.restore(); });
+  g.strokeStyle = '#3b3d42'; g.lineJoin = 'round';
+  ROADS.forEach((r) => { g.lineWidth = r.w * 0.5; g.beginPath(); r.pts.forEach((q, k) => (k ? g.lineTo(MX(q.x), MZ(q.z)) : g.moveTo(MX(q.x), MZ(q.z)))); g.stroke(); });
   pois.forEach((p) => { g.fillStyle = p.c; g.beginPath(); g.arc(MX(p.x), MZ(p.z), 4, 0, 2 * PI); g.fill(); });
 }
 

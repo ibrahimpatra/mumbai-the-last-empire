@@ -40,8 +40,8 @@ const winMat = (c) => {
   nightFx.winMats.push(m);
   return m;
 };
-export const bmats = [0xe8d9c0, 0xb8c4d0, 0xd9a98f, 0xc7c7c7, 0x9fb6a5].map(winMat);   // modern towers
-export const dmats = [0xf3e3c3, 0xf6c7a8, 0xbfe3d0, 0xf2b8c6, 0xe9dba5].map(winMat);   // Art Deco pastels
+export const bmats = [0xb59f84, 0x8c9aa8, 0xb7806a, 0x8d8f90, 0x73917f].map(winMat);   // modern towers
+export const dmats = [0xcdb48a, 0xd49b7a, 0x95bda5, 0xcf8a9c, 0xc4b27a].map(winMat);   // Art Deco pastels
 
 // A glowing sign / neon material. It stays visible in daylight, brighter at night.
 export function neonMat(hex) {

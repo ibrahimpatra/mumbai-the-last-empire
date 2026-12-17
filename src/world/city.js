@@ -9,6 +9,8 @@ import { boxes } from '../core/state.js';
 import { std, plane, bmats, dmats, nightFx } from './materials.js';
 import { buildAutoRickshaw, buildChaiCart, buildBestBusShelter } from './mumbai_street_assets.js';
 import { registerObstacle } from './collision.js';
+import { junction, LOTS, ROADS, hashAt } from './layout.js';
+import { heightAt } from './terrain.js';
 
 export const parks = [];
 const trees = [];
@@ -87,215 +89,150 @@ const tankMat = std(0x737a78, 0.78);
 const acMat = std(0x4d5353, 0.9);
 
 export function buildCity() {
-  // Organic street plan: junctions are deliberately offset and the streets are
-  // curved between them. The old full-width asphalt slab and ruler-straight
-  // grid lines made the entire city read like a square board.
-  const junctions = Array.from({ length: N + 1 }, (_, i) =>
-    Array.from({ length: N + 1 }, (_, j) => {
-      const edge = i === 0 || j === 0 || i === N || j === N;
-      const seed = i * 97.13 + j * 53.71;
-      const amplitude = edge ? 9.2 : 5.8;
-      const jitterX = Math.sin(seed + 1.7) * amplitude + Math.sin(seed * 0.37) * 2.1;
-      const jitterZ = Math.cos(seed + 4.2) * amplitude + Math.cos(seed * 0.29) * 2.1;
-      return new T.Vector3(i * P + jitterX, 0, j * P + jitterZ);
-    })
-  );
-
+  // ---- junctions: displaced from the logical grid so blocks differ in size and streets wander ----
+  const J = Array.from({ length: N + 1 }, (_, i) => Array.from({ length: N + 1 }, (_, j) => { const q = junction(i, j); return new T.Vector3(q.x, heightAt(q.x, q.z), q.z); }));
   const roadMaterial = new T.MeshStandardMaterial({ map: asphaltMap, roughness: 0.97, metalness: 0.01 });
   const lineMaterial = new T.MeshBasicMaterial({ color: 0xd8cda9, transparent: true, opacity: 0.72, depthWrite: false });
-  const roadCurve = (points, width, material, markings = false) => {
-    const curve = new T.CatmullRomCurve3(points, false, 'centripetal');
-    const samples = Math.max(24, Math.ceil(curve.getLength() / 7));
-    const positions = [], indices = [];
-    for (let k = 0; k <= samples; k++) {
-      const t = k / samples, p = curve.getPoint(t), tangent = curve.getTangent(t);
-      const len = Math.hypot(tangent.x, tangent.z) || 1;
-      const nx = -tangent.z / len, nz = tangent.x / len;
-      positions.push(p.x + nx * width * 0.5, 0.035, p.z + nz * width * 0.5);
-      positions.push(p.x - nx * width * 0.5, 0.035, p.z - nz * width * 0.5);
-      if (k < samples) { const q = k * 2; indices.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
-      if (markings && k % 9 === 0 && k < samples) {
-        const dash = new T.Mesh(new T.BoxGeometry(0.18, 0.025, 3.1), lineMaterial);
-        dash.position.set(p.x, 0.065, p.z);
-        dash.rotation.y = Math.atan2(tangent.x, tangent.z);
-        scene.add(dash);
-      }
+  const dashes = [];
+
+  // A road ribbon that follows the ground: sampled every ~8 m, with centre-line dashes.
+  const roadStrip = (pts, width, markings) => {
+    const samples = [];
+    for (let s = 1; s < pts.length; s++) {
+      const a = pts[s - 1], b = pts[s], len = Math.hypot(b.x - a.x, b.z - a.z), steps = Math.max(2, Math.ceil(len / 8));
+      for (let k = s === 1 ? 0 : 1; k <= steps; k++) { const t = k / steps; samples.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }); }
     }
-    const geometry = new T.BufferGeometry();
-    geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
-    geometry.setIndex(indices); geometry.computeVertexNormals();
-    const mesh = new T.Mesh(geometry, material);
-    mesh.receiveShadow = true; mesh.frustumCulled = false; scene.add(mesh);
+    const pos = [], uv = [], idx = []; let run = 0;
+    samples.forEach((p, k) => {
+      const a = samples[Math.max(0, k - 1)], b = samples[Math.min(samples.length - 1, k + 1)], tx = b.x - a.x, tz = b.z - a.z, l = Math.hypot(tx, tz) || 1, nx = -tz / l, nz = tx / l, y = heightAt(p.x, p.z) + 0.05;
+      if (k) run += Math.hypot(p.x - samples[k - 1].x, p.z - samples[k - 1].z);
+      pos.push(p.x + nx * width / 2, y, p.z + nz * width / 2, p.x - nx * width / 2, y, p.z - nz * width / 2); uv.push(0, run / 10, 1, run / 10);
+      if (k < samples.length - 1) { const q = k * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
+      if (markings && k % 2 === 0 && k < samples.length - 1) dashes.push([p.x, y + 0.03, p.z, Math.atan2(tx, tz)]);
+    });
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new T.Mesh(g, roadMaterial); m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
   };
+  for (let i = 0; i <= N; i++) { const pts = J[i].map((v) => ({ x: v.x, z: v.z })), w = i === 0 || i === N ? 10.5 : 8.2; roadStrip(pts, w, true); ROADS.push({ pts, w }); }
+  for (let j = 0; j <= N; j++) { const pts = J.map((row) => ({ x: row[j].x, z: row[j].z })), w = j === 0 || j === N ? 10.5 : 8.2; roadStrip(pts, w, true); ROADS.push({ pts, w }); }
+  // junction discs smooth the corners where ribbons meet
+  const disc = new T.InstancedMesh(new T.CylinderGeometry(6.2, 6.2, 0.07, 16), roadMaterial, (N + 1) * (N + 1)), od = new T.Object3D();
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { od.position.set(J[i][j].x, J[i][j].y + 0.03, J[i][j].z); od.updateMatrix(); disc.setMatrixAt(i * (N + 1) + j, od.matrix); }
+  disc.receiveShadow = true; disc.frustumCulled = false; scene.add(disc);
+  const dm = new T.InstancedMesh(new T.BoxGeometry(0.18, 0.025, 3.1), lineMaterial, dashes.length);
+  dashes.forEach((d, k) => { od.position.set(d[0], d[1], d[2]); od.rotation.set(0, d[3], 0); od.updateMatrix(); dm.setMatrixAt(k, od.matrix); });
+  dm.frustumCulled = false; scene.add(dm);
+  od.rotation.set(0, 0, 0);
 
-  // Each street follows a different gently wandering alignment. Junctions are
-  // shared so intersections still meet cleanly, while blocks become skewed.
-  for (let i = 0; i <= N; i++) {
-    roadCurve(junctions[i], i === 0 || i === N ? 10.5 : 8.2, roadMaterial, true);
-  }
-  for (let j = 0; j <= N; j++) {
-    roadCurve(junctions.map(row => row[j]), j === 0 || j === N ? 10.5 : 8.2, roadMaterial, true);
-  }
-
-  // Uneven blocks produce angled plot lines and non-identical street frontages.
-  const crossingPositions = [];
-  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
-    if (!((i % 2 === 1 && j % 2 === 1) || (i === 0 && j === 0))) continue;
-    const p = junctions[i][j];
-    const east = junctions[Math.min(N, i + 1)][j].clone().sub(p);
-    const south = junctions[i][Math.min(N, j + 1)].clone().sub(p);
-    const angleX = Math.atan2(east.z, east.x);
-    const angleZ = Math.atan2(south.x, south.z);
-    for (let q = 0; q < 5; q++) {
-      const offset = 3.2 + q * 0.68;
-      crossingPositions.push([p.x + Math.sin(angleZ) * offset, 0.075, p.z + Math.cos(angleZ) * offset, angleX]);
-      crossingPositions.push([p.x + Math.sin(angleX) * offset, 0.075, p.z + Math.cos(angleX) * offset, angleZ]);
+  // zebra crossings on every arm of the inner junctions
+  const zebra = [];
+  for (let i = 1; i < N; i++) for (let j = 1; j < N; j++) {
+    if ((i + j) % 2) continue;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const n = J[i + di][j + dj], c = J[i][j], dx = n.x - c.x, dz = n.z - c.z, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l;
+      for (let q = -3; q <= 3; q++) zebra.push([c.x + ux * 8.2 - uz * q * 1.05, c.z + uz * 8.2 + ux * q * 1.05, Math.atan2(ux, uz)]);
     }
   }
-  const stripes = new T.InstancedMesh(
-    new T.BoxGeometry(7.0, 0.015, 0.16),
-    new T.MeshStandardMaterial({ color: 0x697577, roughness: 1, transparent: true, opacity: 0.62, depthWrite: false }),
-    crossingPositions.length
-  );
-  const crossObject = new T.Object3D();
-  crossingPositions.forEach((p, i) => {
-    crossObject.position.set(p[0], p[1], p[2]);
-    crossObject.rotation.set(0, p[3], 0); crossObject.updateMatrix();
-    stripes.setMatrixAt(i, crossObject.matrix);
-  });
-  stripes.frustumCulled = false; scene.add(stripes);
+  const zm = new T.InstancedMesh(new T.BoxGeometry(0.5, 0.02, 3.0), new T.MeshStandardMaterial({ color: 0xd9dcd8, roughness: 1, transparent: true, opacity: 0.75, depthWrite: false }), zebra.length);
+  zebra.forEach((z, k) => { od.position.set(z[0], heightAt(z[0], z[1]) + 0.09, z[1]); od.rotation.set(0, z[2], 0); od.updateMatrix(); zm.setMatrixAt(k, od.matrix); });
+  zm.frustumCulled = false; scene.add(zm); od.rotation.set(0, 0, 0);
 
+  // ---- blocks -> lots -> buildings. Lots are cut from the *real* block quad, so they never overlap a road ----
   const roofData = [], tankData = [], acData = [];
+  const bil = (c00, c10, c01, c11, u, v) => ({ x: (c00.x * (1 - u) + c10.x * u) * (1 - v) + (c01.x * (1 - u) + c11.x * u) * v, z: (c00.z * (1 - u) + c10.z * u) * (1 - v) + (c01.z * (1 - u) + c11.z * u) * v });
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-    const corners = [junctions[i][j], junctions[i + 1][j], junctions[i][j + 1], junctions[i + 1][j + 1]];
-    const cx = corners.reduce((v, p) => v + p.x, 0) / 4, cz = corners.reduce((v, p) => v + p.z, 0) / 4;
-    const axisX = corners[1].clone().sub(corners[0]).add(corners[3].clone().sub(corners[2])).normalize();
-    const axisZ = corners[2].clone().sub(corners[0]).add(corners[3].clone().sub(corners[1])).normalize();
-    for (const ox of [-14, 14]) for (const oz of [-14, 14]) {
-      const x = cx + axisX.x * ox + axisZ.x * oz, z = cz + axisX.z * ox + axisZ.z * oz;
-      const key = `${i},${j},${ox},${oz}`;
-      const isReserved = reserved.has(key);
-      const park = rnd() < 0.14;
-
-      // A separate plot keeps the road grid visible and lets parks read as parks.
-      const plot = new T.Mesh(new T.BoxGeometry(27.2, 0.12, 27.2), park ? parkMat : concreteMat);
-      plot.position.set(x, 0.025, z);
-      plot.rotation.y = Math.atan2(axisX.z, axisX.x);
-      plot.receiveShadow = true;
-      scene.add(plot);
-
+    const c00 = J[i][j], c10 = J[i + 1][j], c01 = J[i][j + 1], c11 = J[i + 1][j + 1];
+    const ax = new T.Vector3().subVectors(c10, c00).add(new T.Vector3().subVectors(c11, c01)).normalize();
+    const lx = (c00.distanceTo(c10) + c01.distanceTo(c11)) / 2, lz = (c00.distanceTo(c01) + c10.distanceTo(c11)) / 2, ang = Math.atan2(ax.z, ax.x);
+    const ringBlock = (i === 0 || j === 0 || i === N - 1 || j === N - 1) && hashAt(i * 3.1, j * 7.7) > 0.6;
+    for (const [u, v, ox, oz] of [[0.25, 0.25, -14, -14], [0.75, 0.25, 14, -14], [0.25, 0.75, -14, 14], [0.75, 0.75, 14, 14]]) {
+      const q = bil(c00, c10, c01, c11, u, v), x = q.x, z = q.z, y0 = heightAt(x, z);
+      const lw = Math.max(8, lx / 2 - 8.2), ld = Math.max(8, lz / 2 - 8.2), isReserved = reserved.has(`${i},${j},${ox},${oz}`);
+      const park = ringBlock || rnd() < 0.14;
+      const slab = new T.Mesh(new T.BoxGeometry(lw + 3, 3.2, ld + 3), park ? parkMat : concreteMat);
+      slab.position.set(x, y0 - 1.5, z); slab.rotation.y = -ang; slab.receiveShadow = true; scene.add(slab);
+      LOTS.push({ x, z, w: lw + 3, d: ld + 3, r: ang, park });
+      const bx = Math.abs(Math.cos(ang)) * (lw + 3) / 2 + Math.abs(Math.sin(ang)) * (ld + 3) / 2, bz = Math.abs(Math.sin(ang)) * (lw + 3) / 2 + Math.abs(Math.cos(ang)) * (ld + 3) / 2;
       if (park) {
-        const tt = [];
-        for (let t = 0; t < 8; t++) {
-          tt.push([x + (rnd() - 0.5) * 19, z + (rnd() - 0.5) * 19, 0.75 + rnd() * 0.8]);
+        if (!isReserved) {
+          parks.push([x, z]);
+          const n = ringBlock ? 5 : 8; for (let t = 0; t < n; t++) trees.push([x + (rnd() - 0.5) * lw * 0.7, z + (rnd() - 0.5) * ld * 0.7, 0.75 + rnd() * 0.8]);
         }
-        if (!isReserved) { parks.push([x, z]); trees.push(...tt); }
         continue;
       }
-
-      const w = 15 + rnd() * 8, d = 15 + rnd() * 8;
-      const h0 = 14 + rnd() * rnd() * 85 * (1.1 - (j / N) * 0.6);
-      const mi = Math.floor(rnd() * 5);
       if (isReserved) continue;
-      const h = i === 0 && ox < 0 ? Math.min(h0, 36) : h0;
+      const w = lw * (0.62 + rnd() * 0.32), d = ld * (0.62 + rnd() * 0.32);
+      const f = Math.max(Math.exp(-(((x - 200) / 170) ** 2 + ((z - 420) / 170) ** 2)), 0.75 * Math.exp(-(((x - 420) / 120) ** 2 + ((z - 170) / 120) ** 2)));
+      const h0 = 9 + f * 62 * Math.pow(rnd(), 0.7) + rnd() * 12, west = i === 0 && ox < 0, h = west ? Math.min(h0, 36) : h0;
       let actualHeight = h, m;
-      if (cityModels.length && rnd() < 0.28 && !(i === 0 && ox < 0)) {
+      if (cityModels.length && rnd() < 0.28 && !west) {
         const pool = cityModels.filter(e => h > 48 ? /skyscraper|large_building|hotel/i.test(e.path) : h > 28 ? /apartment|large_building|low_wide/i.test(e.path) : /low_building|town_house|low_wide/i.test(e.path));
         const list = pool.length ? pool : cityModels, entry = list[Math.floor(rnd() * list.length)];
         const model = entry.model.clone(true);
-        const scale = Math.min(22 / Math.max(entry.size.x, entry.size.z, 0.001), h / Math.max(entry.size.y, 0.001));
+        const scale = Math.min(Math.min(lw, ld) * 0.85 / Math.max(entry.size.x, entry.size.z, 0.001), h / Math.max(entry.size.y, 0.001));
         model.scale.setScalar(scale); actualHeight = entry.size.y * scale;
-        m = new T.Group(); m.add(model);
-        m.position.set(x, 0.3, z); m.rotation.y = Math.atan2(axisX.z, axisX.x) + Math.floor(rnd() * 4) * Math.PI / 2;
-        scene.add(m);
+        m = new T.Group(); m.add(model); m.position.set(x, y0 + 0.1, z); m.rotation.y = -ang + Math.floor(rnd() * 4) * Math.PI / 2; scene.add(m);
       } else {
-        const g = new T.BoxGeometry(w, h, d), uv = g.attributes.uv;
-        for (let k = 0; k < uv.count; k++) uv.setXY(k, (uv.getX(k) * w) / 9, (uv.getY(k) * h) / 9);
-        m = new T.Mesh(g, bmats[mi]); m.position.set(x, h / 2 + 0.3, z); m.rotation.y = Math.atan2(axisX.z, axisX.x) + (rnd() - 0.5) * 0.18;
+        const g = new T.BoxGeometry(w, h + 3, d), uv = g.attributes.uv;
+        for (let k = 0; k < uv.count; k++) uv.setXY(k, (uv.getX(k) * w) / 9, (uv.getY(k) * (h + 3)) / 9);
+        m = new T.Mesh(g, bmats[Math.floor(rnd() * 5)]); m.position.set(x, y0 + h / 2 - 1.4, z); m.rotation.y = -ang + (rnd() - 0.5) * 0.12;
         m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m);
       }
-
-      // Flat roofs, water tanks and small service units break up the box skyline.
-      roofData.push([x, actualHeight + 0.43, z, w + 0.7, d + 0.7]);
-      if (rnd() < 0.58) {
-        const s = 0.75 + rnd() * 0.45;
-        tankData.push([x + w * 0.2, actualHeight + 1.45, z - d * 0.2, s]);
-      }
-      if (rnd() < 0.5) acData.push([x - w * 0.22, actualHeight + 0.78, z + d * 0.18]);
-
-      if (i === 0 && ox < 0) {  // Art Deco setbacks along Marine Drive
+      roofData.push([x, y0 + actualHeight + 0.43, z, w + 0.7, d + 0.7, -ang]);
+      if (rnd() < 0.58) tankData.push([x + w * 0.2, y0 + actualHeight + 1.45, z - d * 0.2, 0.75 + rnd() * 0.45]);
+      if (rnd() < 0.5) acData.push([x - w * 0.22, y0 + actualHeight + 0.78, z + d * 0.18]);
+      if (west) {  // Art Deco setbacks along Marine Drive
         m.material = dmats[(j + i) % 5];
-        for (const [s, hh] of [[0.78, 5], [0.5, 4]]) {
-          const c = new T.Mesh(new T.BoxGeometry(w * s, hh, d * s), dmats[(j + 1) % 5]);
-          c.position.set(x, h + 0.3 + (s > 0.6 ? 2.5 : 7), z);
-          c.castShadow = true; scene.add(c);
-        }
+        for (const [s, hh] of [[0.78, 5], [0.5, 4]]) { const c = new T.Mesh(new T.BoxGeometry(w * s, hh, d * s), dmats[(j + 1) % 5]); c.position.set(x, y0 + h + (s > 0.6 ? 2.5 : 7), z); c.castShadow = true; scene.add(c); }
       }
-      boxes.push({ x, z, hw: w / 2, hd: d / 2 });
+      boxes.push({ x, z, hw: bx * 0.92, hd: bz * 0.92 });
     }
   }
 
   // Rooftop clutter is instanced to keep the draw-call increase small.
   if (roofData.length) {
-    const roofs = new T.InstancedMesh(new T.BoxGeometry(1, 0.22, 1), roofMat, roofData.length);
-    const o = new T.Object3D();
-    roofData.forEach((p, i) => {
-      o.position.set(p[0], p[1], p[2]);
-      o.scale.set(p[3], 1, p[4]); o.updateMatrix(); roofs.setMatrixAt(i, o.matrix);
-    });
+    const roofs = new T.InstancedMesh(new T.BoxGeometry(1, 0.22, 1), roofMat, roofData.length), o = new T.Object3D();
+    roofData.forEach((p, i) => { o.position.set(p[0], p[1], p[2]); o.scale.set(p[3], 1, p[4]); o.rotation.set(0, p[5], 0); o.updateMatrix(); roofs.setMatrixAt(i, o.matrix); });
     roofs.castShadow = true; roofs.receiveShadow = true; roofs.frustumCulled = false; scene.add(roofs);
   }
   if (tankData.length) {
-    const tanks = new T.InstancedMesh(new T.CylinderGeometry(0.85, 0.95, 1.8, 8), tankMat, tankData.length);
-    const o = new T.Object3D();
-    tankData.forEach((p, i) => {
-      o.position.set(p[0], p[1], p[2]); o.scale.setScalar(p[3]); o.updateMatrix(); tanks.setMatrixAt(i, o.matrix);
-    });
+    const tanks = new T.InstancedMesh(new T.CylinderGeometry(0.85, 0.95, 1.8, 8), tankMat, tankData.length), o = new T.Object3D();
+    tankData.forEach((p, i) => { o.position.set(p[0], p[1], p[2]); o.scale.setScalar(p[3]); o.updateMatrix(); tanks.setMatrixAt(i, o.matrix); });
     tanks.castShadow = true; tanks.frustumCulled = false; scene.add(tanks);
   }
   if (acData.length) {
-    const units = new T.InstancedMesh(new T.BoxGeometry(1.8, 0.7, 1.2), acMat, acData.length);
-    const o = new T.Object3D();
-    acData.forEach((p, i) => {
-      o.position.set(p[0], p[1], p[2]); o.updateMatrix(); units.setMatrixAt(i, o.matrix);
-    });
+    const units = new T.InstancedMesh(new T.BoxGeometry(1.8, 0.7, 1.2), acMat, acData.length), o = new T.Object3D();
+    acData.forEach((p, i) => { o.position.set(p[0], p[1], p[2]); o.updateMatrix(); units.setMatrixAt(i, o.matrix); });
     units.castShadow = true; units.frustumCulled = false; scene.add(units);
   }
 
-  // Trees (instanced = one draw call per tree part).
+  // Park trees (instanced), planted on the ground, never near a road
   const tm = new T.InstancedMesh(new T.CylinderGeometry(0.25, 0.35, 3, 6), std(0x59402c), trees.length);
-  const cm = new T.InstancedMesh(new T.ConeGeometry(2.2, 6, 7), std(0x28643b), trees.length);
-  const o = new T.Object3D();
+  const cm = new T.InstancedMesh(new T.ConeGeometry(2.2, 6, 7), std(0x28643b), trees.length), o = new T.Object3D();
   trees.forEach((t, i) => {
-    registerObstacle(t[0], t[1], 1.2 * t[2], 1.2 * t[2], 'park-tree');
-    o.position.set(t[0], 1.8, t[1]); o.scale.setScalar(t[2]); o.updateMatrix(); tm.setMatrixAt(i, o.matrix);
-    o.position.y = 5.2 * t[2]; o.updateMatrix(); cm.setMatrixAt(i, o.matrix);
+    const gy = heightAt(t[0], t[1]); registerObstacle(t[0], t[1], 1.2 * t[2], 1.2 * t[2], 'park-tree');
+    o.position.set(t[0], gy + 1.8, t[1]); o.scale.setScalar(t[2]); o.updateMatrix(); tm.setMatrixAt(i, o.matrix);
+    o.position.y = gy + 5.2 * t[2]; o.updateMatrix(); cm.setMatrixAt(i, o.matrix);
   });
-  tm.castShadow = cm.castShadow = true;
-  tm.frustumCulled = cm.frustumCulled = false;
-  scene.add(tm, cm);
+  tm.castShadow = cm.castShadow = true; tm.frustumCulled = cm.frustumCulled = false; scene.add(tm, cm);
 
-  // Street lamps on the inner corners of the block grid.
+  // Street lamps on the pavement corner of every junction (never on the carriageway)
   const lampN = (N + 1) * (N + 1);
   const lp = new T.InstancedMesh(new T.CylinderGeometry(0.12, 0.15, 9, 6), std(0x30363a), lampN);
-  const lh = new T.InstancedMesh(new T.SphereGeometry(0.6, 8, 6), new T.MeshBasicMaterial({ color: 0x9b8a66 }), lampN);
-  const o3 = new T.Object3D();
+  const lh = new T.InstancedMesh(new T.SphereGeometry(0.6, 8, 6), new T.MeshBasicMaterial({ color: 0x9b8a66 }), lampN), o3 = new T.Object3D();
   for (let k = 0; k <= N; k++) for (let l = 0; l <= N; l++) {
-    const index = k * (N + 1) + l;
-    const junction = junctions[k][l];
-    const lx = junction.x + 11.5, lz = junction.z + 11.5;
+    const jn = J[k][l], lx = jn.x + (k === N ? -6 : 6), lz = jn.z + (l === N ? -6 : 6), gy = heightAt(lx, lz), index = k * (N + 1) + l;
     registerObstacle(lx, lz, 0.38, 0.38, 'street-lamp');
-    o3.position.set(lx, 4.5, lz); o3.updateMatrix(); lp.setMatrixAt(index, o3.matrix);
-    o3.position.y = 9.2; o3.updateMatrix(); lh.setMatrixAt(index, o3.matrix);
+    o3.position.set(lx, gy + 4.5, lz); o3.updateMatrix(); lp.setMatrixAt(index, o3.matrix);
+    o3.position.y = gy + 9.2; o3.updateMatrix(); lh.setMatrixAt(index, o3.matrix);
   }
-  lp.frustumCulled = lh.frustumCulled = false;
-  scene.add(lp, lh);
+  lp.frustumCulled = lh.frustumCulled = false; scene.add(lp, lh);
   nightFx.lampMats.push(lh.material);
-  addMumbaiStreetLife();
+  addMumbaiStreetLife(J);
 }
 
 // Spawn original, reusable Mumbai street props plus the repository's existing GLB prop packs.
-function addMumbaiStreetLife() {
+function addMumbaiStreetLife(J) {
   const placeGLB = (name, x, z, targetHeight, rotation = 0) => {
     const entry = cityProps.get(name);
     if (!entry || entry.size.y < 0.001) return null;
@@ -304,40 +241,27 @@ function addMumbaiStreetLife() {
     model.traverse(o => { if (o.isMesh) { o.castShadow = name === 'traffic_light'; o.receiveShadow = true; } });
     const instance = new T.Group();
     instance.add(model);
-    instance.position.set(x, 0.035, z);
+    instance.position.set(x, heightAt(x, z) + 0.035, z);
     instance.rotation.y = rotation;
     scene.add(instance);
     const radius = name === 'traffic_light' ? 0.48 : targetHeight * 0.16;
     registerObstacle(x, z, radius, radius, name === 'traffic_light' ? 'traffic-light' : 'street-tree');
     return instance;
   };
-
-  // Use the existing palm and broadleaf tree packs in parks and along the west edge.
   const broadleaf = cityProps.get('trees');
   parks.forEach(([x, z], i) => {
-    if (broadleaf && i % 4 === 0) placeGLB('trees', x + (i % 3 - 1) * 4, z + (i % 4 - 1.5) * 3, 6.2 + (i % 3) * 0.6, (i % 4) * Math.PI / 2);
+    if (broadleaf && i % 4 === 0) placeGLB('trees', x + (i % 3 - 1) * 3, z + (i % 4 - 1.5) * 2.5, 6.2 + (i % 3) * 0.6, (i % 4) * Math.PI / 2);
   });
-  for (let i = 0; i < 6; i++) placeGLB('palm_trees', 13.5, 22 + i * 92, 8.4, i % 2 ? 0.12 : -0.12);
-
-  // Traffic-light GLB packs are now used at a handful of visible junctions.
-  const signals = [[1,1,0],[3,3,Math.PI/2],[5,5,Math.PI],[7,1,-Math.PI/2]];
-  signals.forEach(([i,j,r]) => placeGLB('traffic_light', i * P + 12, j * P + 12, 5.4, r));
-
-  // Three original, reusable Indian street assets: autos, cutting-chai carts and BEST shelters.
-  const autos = [[84,96,Math.PI],[294,306,-Math.PI/2],[434,376,0]];
-  autos.forEach(([x,z,r]) => {
-    const g = buildAutoRickshaw(); g.position.set(x,0.04,z); g.rotation.y=r; scene.add(g);
-    registerObstacle(x, z, 1.15, 1.55, 'parked-auto');
+  // Palms stand on the Marine Drive promenade, on the sea side of the west road
+  for (let j = 0; j < N; j++) { const a = J[0][j], b = J[0][j + 1], x = (a.x + b.x) / 2 + 9, z = (a.z + b.z) / 2; placeGLB('palm_trees', x, z, 8.4, j % 2 ? 0.12 : -0.12); }
+  // Signals stand on the pavement corner of selected junctions
+  [[1,1,0],[3,3,Math.PI/2],[5,5,Math.PI],[7,1,-Math.PI/2]].forEach(([i,j,r]) => placeGLB('traffic_light', J[i][j].x + 5.6, J[i][j].z - 5.6, 5.4, r));
+  // Autos, chai cart and BEST shelter sit on kerbs at junction corners
+  const kerb = (i, j, ox, oz) => ({ x: J[i][j].x + ox, z: J[i][j].z + oz });
+  [[1,2,-5.6,5.6,Math.PI],[4,5,5.6,5.6,-Math.PI/2],[6,5,-5.6,-5.6,0]].forEach(([i,j,ox,oz,r]) => {
+    const p = kerb(i, j, ox, oz), g = buildAutoRickshaw(); g.position.set(p.x, heightAt(p.x, p.z) + 0.04, p.z); g.rotation.y = r; scene.add(g);
+    registerObstacle(p.x, p.z, 1.15, 1.55, 'parked-auto');
   });
-  const carts = [[153,164,Math.PI/2]];
-  carts.forEach(([x,z,r]) => {
-    const g = buildChaiCart(); g.position.set(x,0.04,z); g.rotation.y=r; scene.add(g);
-    registerObstacle(x, z, 1.15, 0.95, 'chai-cart');
-  });
-  const shelters = [[84,240,Math.PI/2]];
-  shelters.forEach(([x,z,r]) => {
-    const g = buildBestBusShelter(); g.position.set(x,0.04,z); g.rotation.y=r; scene.add(g);
-    registerObstacle(x, z, 1.55, 1.2, 'bus-shelter');
-  });
-  console.info('[city] placed Mumbai street assets: 3 autos, 1 chai cart, 1 BEST shelter, existing palms/trees/signals');
+  { const p = kerb(2, 3, 5.8, 5.8), g = buildChaiCart(); g.position.set(p.x, heightAt(p.x, p.z) + 0.04, p.z); g.rotation.y = Math.PI / 2; scene.add(g); registerObstacle(p.x, p.z, 1.15, 0.95, 'chai-cart'); }
+  { const p = kerb(1, 4, 6.2, 12), g = buildBestBusShelter(); g.position.set(p.x, heightAt(p.x, p.z) + 0.04, p.z); g.rotation.y = Math.PI / 2; scene.add(g); registerObstacle(p.x, p.z, 1.55, 1.2, 'bus-shelter'); }
 }

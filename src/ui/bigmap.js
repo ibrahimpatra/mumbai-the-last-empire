@@ -5,6 +5,7 @@ import { P, N, W } from '../core/config.js';
 import { S, pl, boxes, pois } from '../core/state.js';
 import { lockPointer, unlockPointer } from '../core/input.js';
 import { parks } from '../world/city.js';
+import { LOTS, ROADS } from '../world/layout.js';
 import { car } from '../vehicles/car.js';
 import { heightAt, ghatPoints } from '../world/terrain.js';
 import { nav, setWaypoint, clearWaypoint } from '../world/nav.js';
@@ -91,18 +92,10 @@ function drawDistrictsAndRegions() {
     if((x1-x0)*zoom>40 && (z1-z0)*zoom>24) label(d.name,px,pz,10,'#fff9e9');
   });
   // The only currently playable city grid is deliberately distinguished from future districts.
-  const live = MASTER_MAP.currentPlayable[0].bounds;
-  g.fillStyle='rgba(37,48,57,.82)';g.fillRect(sx(live[0]),sz(live[1]),(live[2]-live[0])*zoom,(live[3]-live[1])*zoom);
-  g.strokeStyle='#f1d18a';g.lineWidth=2;g.setLineDash([]);
-  g.strokeRect(sx(live[0]),sz(live[1]),(live[2]-live[0])*zoom,(live[3]-live[1])*zoom);
-  for(let i=0;i<=N;i++) for(let j=0;j<=N;j++){
-    g.strokeStyle='rgba(222,218,194,.36)';g.lineWidth=1;
-    g.strokeRect(sx(i*P+7),sz(j*P+7),56*zoom,56*zoom);
-  }
-  if(zoom>.18){
-    g.fillStyle='#e9dfc9';parks.forEach(p=>g.fillRect(sx(p[0]-12),sz(p[1]-12),24*zoom,24*zoom));
-    g.fillStyle='rgba(12,18,24,.7)';boxes.forEach(b=>g.fillRect(sx(b.x-b.hw),sz(b.z-b.hd),b.hw*2*zoom,b.hd*2*zoom));
-  }
+  g.fillStyle='rgba(44,56,62,.55)';
+  LOTS.forEach(l=>{ g.save(); g.translate(sx(l.x),sz(l.z)); g.rotate(-l.r); g.fillStyle=l.park?'rgba(90,150,95,.75)':'rgba(120,128,126,.7)'; g.fillRect(-l.w/2*zoom,-l.d/2*zoom,l.w*zoom,l.d*zoom); g.restore(); });
+  g.strokeStyle='#e4dcc0';g.lineCap='round';g.lineJoin='round';
+  ROADS.forEach(r=>{ g.lineWidth=Math.max(1.2,r.w*zoom*0.9); g.beginPath(); r.pts.forEach((q,k)=>k?g.lineTo(sx(q.x),sz(q.z)):g.moveTo(sx(q.x),sz(q.z))); g.stroke(); });
 }
 function drawRoadsAndTransport() {
   // Existing ghat road segment (solid) joins the planned expressway corridor (dashed).

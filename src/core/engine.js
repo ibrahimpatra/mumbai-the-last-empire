@@ -2,6 +2,11 @@
 import * as T from 'three';
 import { $ } from './util.js';
 
+// Hex colours throughout the game are display (sRGB) colours. With sRGB output they must be converted to
+// linear once, otherwise everything comes out washed-out and white. Patch it in one place.
+const _setHex = T.Color.prototype.setHex;
+T.Color.prototype.setHex = function (hex) { _setHex.call(this, hex); return this.convertSRGBToLinear(); };
+
 export const ren = new T.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
 ren.shadowMap.enabled = true;
 ren.shadowMap.type = T.PCFSoftShadowMap;
@@ -9,12 +14,13 @@ ren.shadowMap.type = T.PCFSoftShadowMap;
 // values straight to the display washes out the intended material/sky palette.
 ren.outputEncoding = T.sRGBEncoding;
 ren.toneMapping = T.ACESFilmicToneMapping;
-ren.toneMappingExposure = 0.66;
+ren.toneMappingExposure = 0.85;
 ren.physicallyCorrectLights = false;
 
 export const scene = new T.Scene();
 scene.background = new T.Color(0x738c99);
 scene.fog = new T.Fog(0x738c99, 240, 1350);
+export const bgCol = new T.Color();
 
 export const cam = new T.PerspectiveCamera(60, 1, 0.3, 1800);
 export const hemi = new T.HemisphereLight(0xc5d9e8, 0x34372c, 0.42);
