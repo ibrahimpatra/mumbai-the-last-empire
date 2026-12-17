@@ -63,7 +63,16 @@ export function heightAt(x, z) {
     // Reservoir basins sit below their surrounding valley shoulders.
     h -= 13 * Math.exp(-(((x - 6100) / 520) ** 2 + ((z + 1150) / 350) ** 2));
     h -= 8 * Math.exp(-(((x - 7100) / 360) ** 2 + ((z - 2050) / 220) ** 2));
-    return Math.max(1.5, h);
+    h = Math.max(1.5, h);
+    if (x < 3300) {
+      const legacyDx = Math.max(0, x - W), legacyDz = Math.max(0, -z, z - W), legacyD = Math.hypot(legacyDx, legacyDz);
+      const legacyRamp = sm(40, 300, legacyD);
+      const legacyM = fbm(x * 0.0042 + 3, z * 0.0042 + 7), legacyRidge = 1 - Math.abs(2 * fbm(x * 0.0031 + 11, z * 0.0031 + 2, 3) - 1);
+      const legacyAmp = 55 + 140 * Math.min(1, legacyD / 1100);
+      const legacy = legacyRamp * (14 + legacyAmp * (0.45 * legacyM + 0.55 * legacyRidge * legacyRidge)) + legacyRamp * 3.5 * fbm(x * 0.03, z * 0.03, 3);
+      return legacy + (h - legacy) * sm(2250, 3300, x);
+    }
+    return h;
   }
 
   const dx = Math.max(0, x - W), dz = Math.max(0, -z, z - W), d = Math.hypot(dx, dz);
@@ -142,9 +151,9 @@ export function buildTerrain() {
   for (let n = 0; n < TN * 4 && tp.length < TN; n++) {
     const x = BOUNDS.x0 + 80 + rnd() * (BOUNDS.x1 - BOUNDS.x0 - 160), z = BOUNDS.z0 + rnd() * (BOUNDS.z1 - BOUNDS.z0);
     // cluster trees nearer the city so you see them, thinner far away
-    if (Math.hypot(x - 700, z - 300) > 150 + rnd() * 1300) continue;
+    const nearMira = Math.hypot(x - 700, z - 300) <= 150 + rnd() * 1300;\n    const inGhats = x > 3500 && x < 7700 && rnd() < 0.78;\n    const inRural = z > 2350 && rnd() < 0.18;\n    if (!nearMira && !inGhats && !inRural) continue;
     if (x < W + 30 && z > -30 && z < W + 30) continue;
-    const h = heightAt(x, z); if (h < 6 || h > 150) continue;
+    const h = heightAt(x, z); if (h < 6 || h > 260) continue;
     const dr = (x > 440 && x < 1760 && z > 60 && z < 600) ? roadInfo(x, z)[0] : 99; if (dr < 16) continue;
     if (Math.hypot(x - END.x, z - END.z) < 28) continue;
     const e = heightAt(x + 2, z) - h; if (Math.abs(e) > 1.4) continue;
