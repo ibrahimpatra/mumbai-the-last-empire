@@ -93,8 +93,9 @@ export function buildCity() {
     Array.from({ length: N + 1 }, (_, j) => {
       const edge = i === 0 || j === 0 || i === N || j === N;
       const seed = i * 97.13 + j * 53.71;
-      const jitterX = edge ? 0 : Math.sin(seed + 1.7) * 5.8 + Math.sin(seed * 0.37) * 2.1;
-      const jitterZ = edge ? 0 : Math.cos(seed + 4.2) * 5.8 + Math.cos(seed * 0.29) * 2.1;
+      const amplitude = edge ? 9.2 : 5.8;
+      const jitterX = Math.sin(seed + 1.7) * amplitude + Math.sin(seed * 0.37) * 2.1;
+      const jitterZ = Math.cos(seed + 4.2) * amplitude + Math.cos(seed * 0.29) * 2.1;
       return new T.Vector3(i * P + jitterX, 0, j * P + jitterZ);
     })
   );
@@ -275,7 +276,8 @@ export function buildCity() {
   const o3 = new T.Object3D();
   for (let k = 0; k <= N; k++) for (let l = 0; l <= N; l++) {
     const index = k * (N + 1) + l;
-    o3.position.set(k * P + 8, 4.5, l * P + 8); o3.updateMatrix(); lp.setMatrixAt(index, o3.matrix);
+    const junction = junctions[k][l];
+    o3.position.set(junction.x + 4.5, 4.5, junction.z + 4.5); o3.updateMatrix(); lp.setMatrixAt(index, o3.matrix);
     o3.position.y = 9.2; o3.updateMatrix(); lh.setMatrixAt(index, o3.matrix);
   }
   lp.frustumCulled = lh.frustumCulled = false;
