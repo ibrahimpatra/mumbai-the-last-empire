@@ -9,7 +9,10 @@ import { PI, clamp, lerp, damp } from '../core/util.js';
 
 export const models = {};
 const base = import.meta.env.BASE_URL;
-const FILES = { aarav: 'assets/characters/aarav.glb', businessman: 'assets/characters/businessman.glb', worker: 'assets/characters/worker.glb' };
+const FILES = { aarav: 'assets/characters/aarav.glb', businessman: 'assets/characters/businessman.glb', worker: 'assets/characters/worker.glb',
+  casual: 'assets/characters/men/casual.glb', hoodie: 'assets/characters/men/hoodie.glb', farmer: 'assets/characters/men/farmer.glb', punk: 'assets/characters/men/punk.glb', beach: 'assets/characters/men/beach.glb',
+  woman1: 'assets/characters/women/woman1.glb', woman2: 'assets/characters/women/woman2.glb', wadventurer: 'assets/characters/women/adventurer.glb', wsuit: 'assets/characters/women/suit.glb', wworker: 'assets/characters/women/worker.glb' };
+export const MEN = ['worker', 'businessman', 'casual', 'hoodie', 'farmer', 'punk', 'beach'], WOMEN = ['woman1', 'woman2', 'wadventurer', 'wsuit', 'wworker'];
 
 export async function loadModels(onProgress) {
   const loader = new GLTFLoader();

@@ -12,6 +12,7 @@ import { ren, scene, cam, gfx, setQ } from './core/engine.js';
 import { S, pl } from './core/state.js';
 import { flushPresses, lockPointer } from './core/input.js';
 import { buildCity } from './world/city.js';
+import { loadRailway, buildRailway } from './world/railway.js';
 import { reserveBazaar, buildBazaar, BAZAAR } from './world/bazaar.js';
 import { buildTerrain, heightAt } from './world/terrain.js';
 import { buildMarine, sea2 } from './world/marine.js';
@@ -21,6 +22,7 @@ import { updateSky, sky } from './world/sky.js';
 import { car } from './vehicles/car.js';
 import { hero, createHero, updatePlayer, hint, EMOTE_HELP } from './characters/player.js';
 import { loadModels } from './characters/actor.js';
+import { loadCarModels, applyCarModel } from './vehicles/models.js';
 import { buildCrowd, updateCrowd } from './city/crowd.js';
 import { load, save, G } from './story/save.js';
 import { initStory, updateStory, isTalking } from './story/missions.js';
@@ -31,7 +33,7 @@ import { ASSETS } from './assets/manifest.js';
 import { scanAssets } from './assets/loader.js';
 
 // ---------- build the world (landmarks must be reserved before the city is generated) ----------
-let bandra, bazaar;
+let bandra, bazaar, rail;
 function boot() {
   reserveBandra();
   reserveBazaar();
@@ -40,20 +42,22 @@ function boot() {
   buildMarine();
   bandra = buildBandra();
   bazaar = buildBazaar();
+  rail = buildRailway();
   load();
   createHero();
+  applyCarModel(car.g, 'gtr');
   buildCrowd();
   initStory();
   buildMinimap();
   initPhone();
   setQ();
   scanAssets(ASSETS);
-  if (location.search.includes('debug')) window.__g = { heightAt, S, pl, car, hero, G, cam, scene, bandra, T, ren };
+  if (location.search.includes('debug')) window.__g = { applyCarModel, heightAt, S, pl, car, hero, G, cam, scene, bandra, T, ren };
   $('go').disabled = false; $('go').textContent = 'Start Game';
   loop();
 }
 $('go').disabled = true; $('go').textContent = 'Loading Aarav…';
-loadModels((d, n) => { $('go').textContent = 'Loading characters ' + d + '/' + n + '…'; }).then(boot);
+Promise.all([loadModels((d, n) => { $('go').textContent = 'Loading characters ' + d + '/' + n + '…'; }), loadCarModels(), loadRailway()]).then(boot);
 
 $('go').onclick = () => { S.started = true; $('start').style.display = 'none'; lockPointer(); startAudio(); };
 $('hint').textContent = 'WASD move · Shift run · Space jump · F car / sit · ' + EMOTE_HELP + ' · P phone · T +1h · G graphics · M music';
@@ -104,6 +108,7 @@ function loop() {
   updateCrowd(dt, px, pz);
   bandra.update(dt, now, px, pz, nightNow());
   bazaar.update(dt, now, px, pz, nightNow());
+  rail.update(dt);
   updateStory(dt, px, pz, now);
   drawMinimap(px, pz);
   phoneTick(dt);

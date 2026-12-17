@@ -12,6 +12,7 @@ import { SKINS } from '../characters/rig.js';
 import { animate, playEmote, stopEmote, isEmoting } from '../characters/animator.js';
 import { setFace } from '../characters/animator.js';
 import { car } from '../vehicles/car.js';
+import { applyCarModel, CAR_KEYS } from '../vehicles/models.js';
 
 export const npcs = [], trf = [];
 const shirts = [0xc0392b, 0x27ae60, 0xf1c40f, 0x8e44ad, 0xecf0f1, 0xe67e22, 0x16a085];
@@ -40,6 +41,7 @@ export function buildCrowd() {
     const cb = new T.Mesh(new T.BoxGeometry(1.6, 0.6, 2.1), std(0x222a33, 0.2));
     b.position.y = 0.6; cb.position.set(0, 1.2, -0.2); b.castShadow = true; g.add(b, cb); scene.add(g);
     const ax = i % 2, d = rnd() < 0.5 ? 1 : -1;
+    applyCarModel(g, CAR_KEYS[(i * 5 + 2) % CAR_KEYS.length]);
     trf.push({ g, ax, d, v: 5, line: Math.floor(rnd() * (N + 1)) * P + (ax ? d * 3.5 : -d * 3.5), p: rnd() * W, sp: 8 + rnd() * 6, h: ax ? (d > 0 ? 0 : PI) : (d * PI) / 2 });
   }
 }
@@ -51,9 +53,9 @@ export function nearestTraffic(x, z, r = 4) {
   return b;
 }
 export function hijack(t) {
-  const mine = car.body.material, theirs = t.g.children[0].material, c = mine.color.getHex();
+  const mine = car.g.userData.model, theirs = t.g.userData.model;
   car.x = t.g.position.x; car.z = t.g.position.z; car.h = t.h; car.v = t.v * 0.6;
-  mine.color.copy(theirs.color); theirs.color.setHex(c);
+  if (theirs) { applyCarModel(car.g, theirs); if (mine) applyCarModel(t.g, mine); }
   t.p = (t.p + 180 + Math.random() * 200) % W; t.v = 0;
 }
 export function updateCrowd(dt, px, pz) {
