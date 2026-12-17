@@ -127,7 +127,7 @@ export function buildTerrain() {
     tp.push([x, h, z, 0.9 + rnd() * 1.1]);
   }
   const tm = new T.InstancedMesh(new T.CylinderGeometry(0.3, 0.45, 4, 5), std(0x5a3d25), tp.length);
-  const cm = new T.InstancedMesh(new T.ConeGeometry(2.6, 8, 6), std(0x2a6a30), tp.length);
+  const cm = new T.InstancedMesh(new T.ConeGeometry(2.6, 8, 6), std(0x1c4f24, 1), tp.length);
   tp.forEach((t, i) => {
     o.position.set(t[0], t[1] + 2 * t[3], t[2]); o.scale.setScalar(t[3]); o.updateMatrix(); tm.setMatrixAt(i, o.matrix);
     o.position.y = t[1] + 6.5 * t[3]; o.updateMatrix(); cm.setMatrixAt(i, o.matrix);

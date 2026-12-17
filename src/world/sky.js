@@ -18,9 +18,9 @@ export function updateSky(h, tg) {
   const nf = (sky.night = clamp(1 - (sh + 0.05) / 0.25, 0, 1));
   col.copy(cN).lerp(cD, df).lerp(cO, ss * 0.65);
   scene.background = col; scene.fog.color.copy(col);
-  sun.intensity = Math.max(0, sh) * 1.15;
+  sun.intensity = Math.max(0, sh) * 1.0;
   sun.color.setRGB(1, lerp(1, 0.62, ss), lerp(1, 0.35, ss));
-  hemi.intensity = 0.4 + 0.35 * df;
+  hemi.intensity = 0.35 + 0.25 * df;
   hemi.color.setHex(df > 0.3 ? 0xbfd8ff : 0x7088c8);
   moon.intensity = nf * 0.6;
   {

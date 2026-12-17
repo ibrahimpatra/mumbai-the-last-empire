@@ -4,7 +4,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 /* HUD elements are bare text with heavy shadows, like a console game: no web cards */
 .p{position:fixed}
 .sh,#hud,#qm,#quest,#act,#hint,#spd,#sub,#toast{text-shadow:0 0 3px #000,0 1px 2px #000,0 2px 10px #000a}
-#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,rgba(0,0,0,.38) 100%);z-index:1}
+#vig{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.4) 100%),linear-gradient(to bottom,rgba(0,0,0,.45),transparent 22%),linear-gradient(to top,rgba(0,0,0,.5),transparent 28%)}
 #hud{top:calc(env(safe-area-inset-top,0px) + 18px);right:26px;text-align:right;line-height:1;font-family:var(--disp);text-transform:uppercase}
 #hud .z{display:block;font-size:30px;font-weight:700;letter-spacing:2px}
 #hud .t{display:block;font-size:19px;letter-spacing:3px;color:var(--acc);margin-top:3px}

@@ -5,6 +5,7 @@ import { $ } from './util.js';
 export const ren = new T.WebGLRenderer({ canvas: $('c'), antialias: true });
 ren.shadowMap.type = T.PCFSoftShadowMap;
 ren.shadowMap.enabled = true;
+ren.toneMapping = T.ACESFilmicToneMapping; ren.toneMappingExposure = 0.8;   // stops the bright daytime sun blowing everything out to white
 export const scene = new T.Scene();
 export const cam = new T.PerspectiveCamera(60, 1, 0.3, 1600);
 scene.fog = new T.Fog(0x88aadd, 90, 650);
