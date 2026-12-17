@@ -54,6 +54,8 @@ export function heightAt(x, z) {
   }
   return h;
 }
+// sample points along the ghat road for the navigation graph
+export const ghatPoints = (every = 12) => rp.filter((_, i) => i % every === 0 || i === NPTS).map((v) => ({ x: v.x, z: v.z }));
 export const groundAt = (x, z) => heightAt(x, z);
 
 export function buildTerrain() {

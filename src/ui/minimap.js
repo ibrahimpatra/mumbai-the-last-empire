@@ -4,6 +4,7 @@ import { P, N, W } from '../core/config.js';
 import { S, boxes, pois } from '../core/state.js';
 import { parks } from '../world/city.js';
 import { car } from '../vehicles/car.js';
+import { nav } from '../world/nav.js';
 
 const MX = (x) => (x + 80) * 0.5, MZ = (z) => (z + 30) * 0.5;
 const mc = $('mm').getContext('2d');
@@ -26,6 +27,8 @@ export function drawMinimap(px, pz) {
   mc.save(); mc.clearRect(0, 0, 150, 150); mc.beginPath(); mc.arc(75, 75, 75, 0, 2 * PI); mc.clip();
   mc.fillStyle = '#0a1a2a'; mc.fillRect(0, 0, 150, 150);
   mc.translate(75, 75); mc.rotate(S.yaw); mc.drawImage(mapC, -MX(px), -MZ(pz));
+  if (nav.pts.length > 1) { mc.strokeStyle = '#ffd24a'; mc.lineWidth = 3; mc.lineJoin = 'round'; mc.beginPath(); nav.pts.forEach((q, i) => (i ? mc.lineTo(MX(q.x) - MX(px), MZ(q.z) - MZ(pz)) : mc.moveTo(MX(q.x) - MX(px), MZ(q.z) - MZ(pz)))); mc.stroke(); }
+  if (nav.wp) { const wx_ = MX(nav.wp.x) - MX(px), wz_ = MZ(nav.wp.z) - MZ(pz), wl = Math.hypot(wx_, wz_), wc = Math.min(wl, 66) / (wl || 1); mc.fillStyle = '#4aa8ff'; mc.strokeStyle = '#000'; mc.lineWidth = 2; mc.beginPath(); mc.arc(wx_ * wc, wz_ * wc, 5, 0, 2 * PI); mc.fill(); mc.stroke(); }
   mc.fillStyle = '#ff4040'; mc.fillRect(MX(car.x) - MX(px) - 3, MZ(car.z) - MZ(pz) - 3, 6, 6);
   const rx = MX(S.tx) - MX(px), rz = MZ(S.tz) - MZ(pz), l = Math.hypot(rx, rz), c = Math.min(l, 66) / (l || 1);
   mc.fillStyle = '#ffd200'; mc.beginPath(); mc.arc(rx * c, rz * c, 5, 0, 2 * PI); mc.fill();

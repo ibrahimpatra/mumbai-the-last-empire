@@ -12,6 +12,8 @@ import { ren, scene, cam, gfx, setQ } from './core/engine.js';
 import { S, pl } from './core/state.js';
 import { flushPresses, lockPointer } from './core/input.js';
 import { buildCity } from './world/city.js';
+import { toggleMap } from './ui/bigmap.js';
+import { navUpdate } from './world/nav.js';
 import { loadRailway, buildRailway } from './world/railway.js';
 import { reserveBazaar, buildBazaar, BAZAAR } from './world/bazaar.js';
 import { buildTerrain, heightAt } from './world/terrain.js';
@@ -60,8 +62,8 @@ $('go').disabled = true; $('go').textContent = 'Loading Aarav…';
 Promise.all([loadModels((d, n) => { $('go').textContent = 'Loading characters ' + d + '/' + n + '…'; }), loadCarModels(), loadRailway()]).then(boot);
 
 $('go').onclick = () => { S.started = true; $('start').style.display = 'none'; lockPointer(); startAudio(); };
-$('hint').textContent = 'WASD move · Shift run · Space jump · F car / sit · ' + EMOTE_HELP + ' · P phone · T +1h · G graphics · M music';
-addEventListener('keydown', (e) => { if (e.code === 'KeyM' && S.started) (audio.on = !audio.on); });
+$('hint').textContent = 'WASD move · Shift run · Space jump · F car / sit · ' + EMOTE_HELP + ' · P phone · M map · T +1h · G graphics · N music';
+addEventListener('keydown', (e) => { if (e.code === 'KeyN' && S.started) (audio.on = !audio.on); });
 
 // ---------- camera ----------
 const tg = new T.Vector3(), want = new T.Vector3(), look = new T.Vector3(), shotLook = new T.Vector3();
@@ -112,6 +114,7 @@ function loop() {
   updateStory(dt, px, pz, now);
   drawMinimap(px, pz);
   phoneTick(dt);
+  { const r = navUpdate(px, pz, now), n = $('nav'); if (r && r.arrived) { n.style.display = 'none'; } else if (r) { const sp = driving ? 14 : 4.6, s = Math.round(r.rem / sp); n.style.display = 'block'; n.innerHTML = '▶ ' + r.label + '<small>' + Math.round(r.rem) + ' m · ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + '</small>'; } else n.style.display = 'none'; }
   updateAudio(Math.hypot(px - 257, pz - 231), inClub(px, pz));
   saveT -= dt; if (saveT < 0) { saveT = 15; save(); }
   hudT -= dt;
