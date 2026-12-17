@@ -6,6 +6,7 @@ import { P } from '../core/config.js';
 import { scene } from '../core/engine.js';
 import { boxes, seats, pois } from '../core/state.js';
 import { std, neonMat, nightFx } from './materials.js';
+import { registerObstacle } from './collision.js';
 import { reserve } from './city.js';
 import { makePerson } from '../characters/people.js';
 import { SKINS } from '../characters/rig.js';
@@ -186,10 +187,15 @@ export function buildBandra() {
       boxes.push({ x: vx, z: vz, hw: vr ? 1.4 : 3.6, hd: vr ? 3.6 : 1.4 });
     }
     for (const [lx, lz] of [[303, 222], [320, 222], [303, 242], [320, 242]]) {
+      registerObstacle(lx, lz, 0.42, 0.42, 'film-light-stand');
       box(0.12, 5, 0.12, std(0x222222), lx, 2.5, lz, false, false); box(1.1, 0.8, 0.5, neonMat(0xfff3c4), lx, 5.2, lz, false, false);
       const sp = new T.PointLight(0xfff3c4, 0, 22, 1.5); sp.position.set(lx, 5, lz); scene.add(sp); (live.sets ||= []).push(sp);
     }
-    for (let i = 0; i < 8; i++) box(2.2, 1, 0.12, std(i % 2 ? 0xffd24a : 0x222222, 0.7), 294 + i * 2.4, 0.5, 258, false, false);   // crowd barriers
+    for (let i = 0; i < 8; i++) {
+      const bx = 294 + i * 2.4;
+      box(2.2, 1, 0.12, std(i % 2 ? 0xffd24a : 0x222222, 0.7), bx, 0.5, 258, false, false);
+      registerObstacle(bx, 258, 1.12, 0.2, 'film-crowd-barrier');
+    }
     for (let i = 0; i < 3; i++) { const cx_ = 340 + i * 1.3, cz_ = 226; box(0.6, 0.1, 0.6, std(0x222222), cx_, 0.55, cz_, false, false); box(0.6, 0.7, 0.05, std(0xd9381e), cx_, 0.95, cz_ - 0.3, false, false); }
     box(3, 0.9, 1.2, std(0xffffff, 0.8), 340, 0.45, 233, true);   // craft-services table
   }
@@ -227,6 +233,7 @@ export function buildBandra() {
       box(0.7, 0.07, 0.7, std(0x1a237e), 292.5, 0.62, zz, false); box(0.07, 0.6, 0.7, std(0x1a237e), 292.1, 1.0, zz, false);
       for (const [ox, oz] of [[-.3, -.3], [.3, -.3], [-.3, .3], [.3, .3]]) box(0.05, 0.6, 0.05, std(0x5d4037), 292.5 + ox, 0.3, zz + oz, false);
       seats.push({ x: 292.5, z: zz, yaw: PI / 2, y: 0.18, name: 'chair' });
+      registerObstacle(292.5, zz, 0.48, 0.48, 'director-chair');
     }
     // the actors: a scene cycling through emotions
     const actor = person(303.5, setZ - 1.4, PI / 2 + 0.5, 0xf5ecd2, 0xf5ecd2, 0x151515, { skin: SKINS[2] });

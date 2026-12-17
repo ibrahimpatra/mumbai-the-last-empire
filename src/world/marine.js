@@ -5,6 +5,7 @@ import { W } from '../core/config.js';
 import { scene } from '../core/engine.js';
 import { seats } from '../core/state.js';
 import { std, plane, nightFx } from './materials.js';
+import { registerObstacle } from './collision.js';
 
 export let sea2;
 
@@ -12,6 +13,7 @@ export function buildMarine() {
   plane(10, W, 0xb9b4a8, -6, 0.03, W / 2);
   const sw = new T.Mesh(new T.BoxGeometry(1.2, 1.1, W), std(0xcfcac0, 0.9));
   sw.position.set(-12, 0.55, W / 2); sw.castShadow = sw.receiveShadow = true; scene.add(sw);
+  registerObstacle(-12, W / 2, 0.8, W / 2, 'marine-seawall');
   sea2 = plane(2000, W + 400, 0x1d6fa5, -1016, 0.06, W / 2);
   sea2.material.roughness = 0.15;
 
@@ -60,6 +62,7 @@ export function buildMarine() {
     o5.position.set(-8.15, 0.72, z); o5.updateMatrix(); back.setMatrixAt(i, o5.matrix);
     o5.position.set(-8.5, 0.2, z); o5.updateMatrix(); legs.setMatrixAt(i, o5.matrix);
     seats.push({ x: -8.5, z, yaw: -Math.PI / 2, y: 0.02, name: 'bench' });
+    registerObstacle(-8.5, z, 0.5, 1.15, 'promenade-bench');
   }
   [seat, back, legs].forEach((m) => { m.frustumCulled = false; m.castShadow = true; });
   scene.add(seat, back, legs);

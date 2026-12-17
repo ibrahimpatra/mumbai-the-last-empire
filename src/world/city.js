@@ -8,6 +8,7 @@ import { scene } from '../core/engine.js';
 import { boxes } from '../core/state.js';
 import { std, plane, bmats, dmats, nightFx } from './materials.js';
 import { buildAutoRickshaw, buildChaiCart, buildBestBusShelter } from './mumbai_street_assets.js';
+import { registerObstacle } from './collision.js';
 
 export const parks = [];
 const trees = [];
@@ -266,6 +267,7 @@ export function buildCity() {
   const cm = new T.InstancedMesh(new T.ConeGeometry(2.2, 6, 7), std(0x28643b), trees.length);
   const o = new T.Object3D();
   trees.forEach((t, i) => {
+    registerObstacle(t[0], t[1], 1.2 * t[2], 1.2 * t[2], 'park-tree');
     o.position.set(t[0], 1.8, t[1]); o.scale.setScalar(t[2]); o.updateMatrix(); tm.setMatrixAt(i, o.matrix);
     o.position.y = 5.2 * t[2]; o.updateMatrix(); cm.setMatrixAt(i, o.matrix);
   });
@@ -281,7 +283,9 @@ export function buildCity() {
   for (let k = 0; k <= N; k++) for (let l = 0; l <= N; l++) {
     const index = k * (N + 1) + l;
     const junction = junctions[k][l];
-    o3.position.set(junction.x + 4.5, 4.5, junction.z + 4.5); o3.updateMatrix(); lp.setMatrixAt(index, o3.matrix);
+    const lx = junction.x + 11.5, lz = junction.z + 11.5;
+    registerObstacle(lx, lz, 0.38, 0.38, 'street-lamp');
+    o3.position.set(lx, 4.5, lz); o3.updateMatrix(); lp.setMatrixAt(index, o3.matrix);
     o3.position.y = 9.2; o3.updateMatrix(); lh.setMatrixAt(index, o3.matrix);
   }
   lp.frustumCulled = lh.frustumCulled = false;
@@ -303,6 +307,8 @@ function addMumbaiStreetLife() {
     instance.position.set(x, 0.035, z);
     instance.rotation.y = rotation;
     scene.add(instance);
+    const radius = name === 'traffic_light' ? 0.48 : targetHeight * 0.16;
+    registerObstacle(x, z, radius, radius, name === 'traffic_light' ? 'traffic-light' : 'street-tree');
     return instance;
   };
 
@@ -315,23 +321,23 @@ function addMumbaiStreetLife() {
 
   // Traffic-light GLB packs are now used at a handful of visible junctions.
   const signals = [[1,1,0],[3,3,Math.PI/2],[5,5,Math.PI],[7,1,-Math.PI/2]];
-  signals.forEach(([i,j,r]) => placeGLB('traffic_light', i * P + 9.5, j * P + 9.5, 5.4, r));
+  signals.forEach(([i,j,r]) => placeGLB('traffic_light', i * P + 12, j * P + 12, 5.4, r));
 
   // Three original, reusable Indian street assets: autos, cutting-chai carts and BEST shelters.
-  const autos = [[79,96,Math.PI],[289,306,-Math.PI/2],[429,376,0]];
+  const autos = [[84,96,Math.PI],[294,306,-Math.PI/2],[434,376,0]];
   autos.forEach(([x,z,r]) => {
     const g = buildAutoRickshaw(); g.position.set(x,0.04,z); g.rotation.y=r; scene.add(g);
-    boxes.push({x,z,hw:0.9,hd:1.25});
+    registerObstacle(x, z, 1.15, 1.55, 'parked-auto');
   });
-  const carts = [[154,143,Math.PI/2]];
+  const carts = [[153,164,Math.PI/2]];
   carts.forEach(([x,z,r]) => {
     const g = buildChaiCart(); g.position.set(x,0.04,z); g.rotation.y=r; scene.add(g);
-    boxes.push({x,z,hw:0.95,hd:0.62});
+    registerObstacle(x, z, 1.15, 0.95, 'chai-cart');
   });
-  const shelters = [[79,240,Math.PI/2]];
+  const shelters = [[84,240,Math.PI/2]];
   shelters.forEach(([x,z,r]) => {
     const g = buildBestBusShelter(); g.position.set(x,0.04,z); g.rotation.y=r; scene.add(g);
-    boxes.push({x,z,hw:1.45,hd:0.95});
+    registerObstacle(x, z, 1.55, 1.2, 'bus-shelter');
   });
   console.info('[city] placed Mumbai street assets: 3 autos, 1 chai cart, 1 BEST shelter, existing palms/trees/signals');
 }
