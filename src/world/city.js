@@ -1,6 +1,7 @@
 // The base city grid: textured asphalt, distinct building plots, green parks,
 // a readable street network, rooftop detail, trees and street lighting.
 import * as T from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PI, rnd } from '../core/util.js';
 import { P, N, W } from '../core/config.js';
 import { scene } from '../core/engine.js';
@@ -9,6 +10,21 @@ import { std, plane, bmats, dmats, nightFx } from './materials.js';
 
 export const parks = [];
 const trees = [];
+const cityModels = [];
+const cityModelPaths = ['assets/buildings/citykit/low_building.glb','assets/buildings/citykit/low_wide.glb','assets/buildings/citykit/large_building.glb','assets/buildings/citykit/skyscraper.glb','assets/buildings/citypack/apartment_building.glb','assets/buildings/citypack/hotel_building.glb','assets/buildings/citypack/town_house.glb'];
+export async function loadCityModels() {
+ const loader = new GLTFLoader();
+ await Promise.all(cityModelPaths.map(async path => { try {
+  const model=(await loader.loadAsync(import.meta.env.BASE_URL+path)).scene;
+  model.updateMatrixWorld(true);
+  const bounds=new T.Box3().setFromObject(model), size=bounds.getSize(new T.Vector3()), center=bounds.getCenter(new T.Vector3());
+  model.position.set(-center.x,-bounds.min.y,-center.z);
+  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  cityModels.push({model,size,path});
+ } catch(e){console.warn('[city] model unavailable',path,e);} }));
+ console.info('[city] authored building models loaded:',cityModels.length);
+}
+
 // Blocks that a landmark module wants to build itself: key "i,j,ox,oz"
 export const reserved = new Set();
 export const reserve = (i, j, ox, oz) => reserved.add(`${i},${j},${ox},${oz}`);
@@ -131,20 +147,29 @@ export function buildCity() {
       const mi = Math.floor(rnd() * 5);
       if (isReserved) continue;
       const h = i === 0 && ox < 0 ? Math.min(h0, 36) : h0;
-      const g = new T.BoxGeometry(w, h, d), uv = g.attributes.uv;
-      for (let k = 0; k < uv.count; k++) uv.setXY(k, (uv.getX(k) * w) / 9, (uv.getY(k) * h) / 9);
-      const m = new T.Mesh(g, bmats[mi]);
-      m.position.set(x, h / 2 + 0.3, z);
-      m.castShadow = m.receiveShadow = true;
-      m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m);
+      let actualHeight = h, m;
+      if (cityModels.length && rnd() < 0.46) {
+        const pool = cityModels.filter(e => h > 48 ? /skyscraper|large_building|hotel/i.test(e.path) : h > 28 ? /apartment|large_building|low_wide/i.test(e.path) : /low_building|town_house|low_wide/i.test(e.path));
+        const list = pool.length ? pool : cityModels, entry = list[Math.floor(rnd() * list.length)];
+        m = entry.model.clone(true);
+        const scale = Math.min(22 / Math.max(entry.size.x, entry.size.z, 0.001), h / Math.max(entry.size.y, 0.001));
+        m.scale.setScalar(scale); actualHeight = entry.size.y * scale;
+        m.position.set(x, 0.3, z); m.rotation.y = Math.floor(rnd() * 4) * Math.PI / 2;
+        scene.add(m);
+      } else {
+        const g = new T.BoxGeometry(w, h, d), uv = g.attributes.uv;
+        for (let k = 0; k < uv.count; k++) uv.setXY(k, (uv.getX(k) * w) / 9, (uv.getY(k) * h) / 9);
+        m = new T.Mesh(g, bmats[mi]); m.position.set(x, h / 2 + 0.3, z);
+        m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m);
+      }
 
       // Flat roofs, water tanks and small service units break up the box skyline.
-      roofData.push([x, h + 0.43, z, w + 0.7, d + 0.7]);
+      roofData.push([x, actualHeight + 0.43, z, w + 0.7, d + 0.7]);
       if (rnd() < 0.58) {
         const s = 0.75 + rnd() * 0.45;
-        tankData.push([x + w * 0.2, h + 1.45, z - d * 0.2, s]);
+        tankData.push([x + w * 0.2, actualHeight + 1.45, z - d * 0.2, s]);
       }
-      if (rnd() < 0.5) acData.push([x - w * 0.22, h + 0.78, z + d * 0.18]);
+      if (rnd() < 0.5) acData.push([x - w * 0.22, actualHeight + 0.78, z + d * 0.18]);
 
       if (i === 0 && ox < 0) {  // Art Deco setbacks along Marine Drive
         m.material = dmats[(j + i) % 5];
