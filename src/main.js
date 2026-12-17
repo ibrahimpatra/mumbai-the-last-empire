@@ -34,6 +34,7 @@ import { startAudio, updateAudio, audio } from './ui/audio.js';
 import { ASSETS } from './assets/manifest.js';
 import { scanAssets } from './assets/loader.js';
 import { loadCityModels } from './world/city.js';
+import { buildRegionalRoads } from './world/regional_roads.js';
 
 // ---------- build the world (landmarks must be reserved before the city is generated) ----------
 let bandra, bazaar, rail;
@@ -43,6 +44,7 @@ async function boot() {
   reserveBazaar();
   buildCity();
   buildTerrain();
+  buildRegionalRoads();
   buildMarine();
   bandra = buildBandra();
   bazaar = buildBazaar();
