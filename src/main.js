@@ -118,7 +118,8 @@ function loop() {
   if (hudT < 0) {
     hudT = 0.15; const hh = Math.floor(S.hour), mm = Math.floor((S.hour % 1) * 60);
     const zone = Math.hypot(px - BAZAAR.x, pz - BAZAAR.z) < 34 ? 'Crawford Bazaar · Fort' : inClub(px, pz) ? 'Neon Mahal · Bandra' : px > 285 && px < 318 && pz > 215 && pz < 275 ? 'Filmistan Backlot · Bandra' : px < 25 ? 'Marine Drive' : ZONES[clamp(Math.floor(pz / P), 0, 7)];
-    $('hud').innerHTML = '<b>' + zone + '</b><br>' + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + (driving ? ' · ' + Math.round(Math.abs(car.v) * 3.6) + ' km/h' : '') + ' · Graphics: ' + (gfx.Q ? 'High' : 'Low') + (S.hitT > 0 ? '<br>⚠ You hit a pedestrian!' : '');
+    $('hud').innerHTML = '<span class="z">' + zone + '</span><span class="t">' + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + '</span><span class="g">Gfx ' + (gfx.Q ? 'High' : 'Low') + ' · G</span>' + (S.hitT > 0 ? '<span class="w">Wanted: you hit a pedestrian</span>' : '');
+    const sp = $('spd'); sp.style.display = driving ? 'block' : 'none'; if (driving) sp.innerHTML = Math.round(Math.abs(car.v) * 3.6) + '<small>KM/H</small>';
     const a = $('act'), txt = hint.text; a.style.display = txt && S.started && !S.lock ? 'block' : 'none'; a.textContent = txt;
   }
   ren.render(scene, cam);
