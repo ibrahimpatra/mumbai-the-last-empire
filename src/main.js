@@ -12,6 +12,7 @@ import { ren, scene, cam, gfx, setQ } from './core/engine.js';
 import { S, pl } from './core/state.js';
 import { flushPresses, lockPointer } from './core/input.js';
 import { buildCity } from './world/city.js';
+import { reserveBazaar, buildBazaar, BAZAAR } from './world/bazaar.js';
 import { buildTerrain, heightAt } from './world/terrain.js';
 import { buildMarine, sea2 } from './world/marine.js';
 import { reserveBandra, buildBandra, CLUB, inClub } from './world/bandra.js';
@@ -30,13 +31,15 @@ import { ASSETS } from './assets/manifest.js';
 import { scanAssets } from './assets/loader.js';
 
 // ---------- build the world (landmarks must be reserved before the city is generated) ----------
-let bandra;
+let bandra, bazaar;
 function boot() {
   reserveBandra();
+  reserveBazaar();
   buildCity();
   buildTerrain();
   buildMarine();
   bandra = buildBandra();
+  bazaar = buildBazaar();
   load();
   createHero();
   buildCrowd();
@@ -100,6 +103,7 @@ function loop() {
   sea.position.y = -0.4 + Math.sin(now * 0.8) * 0.12; sea2.position.y = 0.06 + Math.sin(now * 0.9) * 0.025;
   updateCrowd(dt, px, pz);
   bandra.update(dt, now, px, pz, nightNow());
+  bazaar.update(dt, now, px, pz, nightNow());
   updateStory(dt, px, pz, now);
   drawMinimap(px, pz);
   phoneTick(dt);
@@ -108,7 +112,7 @@ function loop() {
   hudT -= dt;
   if (hudT < 0) {
     hudT = 0.15; const hh = Math.floor(S.hour), mm = Math.floor((S.hour % 1) * 60);
-    const zone = inClub(px, pz) ? 'Neon Mahal · Bandra' : px > 285 && px < 318 && pz > 215 && pz < 275 ? 'Filmistan Backlot · Bandra' : px < 25 ? 'Marine Drive' : ZONES[clamp(Math.floor(pz / P), 0, 7)];
+    const zone = Math.hypot(px - BAZAAR.x, pz - BAZAAR.z) < 34 ? 'Crawford Bazaar · Fort' : inClub(px, pz) ? 'Neon Mahal · Bandra' : px > 285 && px < 318 && pz > 215 && pz < 275 ? 'Filmistan Backlot · Bandra' : px < 25 ? 'Marine Drive' : ZONES[clamp(Math.floor(pz / P), 0, 7)];
     $('hud').innerHTML = '<b>' + zone + '</b><br>' + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + (driving ? ' · ' + Math.round(Math.abs(car.v) * 3.6) + ' km/h' : '') + ' · Graphics: ' + (gfx.Q ? 'High' : 'Low') + (S.hitT > 0 ? '<br>⚠ You hit a pedestrian!' : '');
     const a = $('act'), txt = hint.text; a.style.display = txt && S.started && !S.lock ? 'block' : 'none'; a.textContent = txt;
   }

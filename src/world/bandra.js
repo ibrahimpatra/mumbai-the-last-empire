@@ -72,6 +72,35 @@ export function buildBandra() {
   sign('NEON MAHAL', '#22e0ff', 14, 3.5, cx, 5.3, z0 - 0.3, PI);
   sign('★ VIP LOUNGE ★', '#ffd24a', 6, 1.2, x1 + 0.3, 2.9 + 1.2, dz - 6, PI / 2);
 
+  // ---- entrance revamp: porch canopy, red carpet, velvet ropes, bouncers, sliding glass doors, windows ----
+  {
+    const glassM = new T.MeshStandardMaterial({ color: 0x66d9ff, roughness: 0.1, metalness: 0.6, transparent: true, opacity: 0.45 });
+    const frameM = std(0x15101f, 0.4), goldM = std(0xd4af37, 0.3);
+    const leaves = [-1, 1].map((sd) => {
+      const g = new T.Group(); g.position.set(x1 - 0.2, 0, dz + sd * gap / 2);
+      const pane = new T.Mesh(new T.BoxGeometry(0.1, 3.4, gap), glassM); pane.position.y = 1.75; g.add(pane);
+      const fr = new T.Mesh(new T.BoxGeometry(0.16, 3.5, 0.12), frameM); fr.position.set(0, 1.75, -sd * gap / 2 + sd * 0.0); g.add(fr);
+      const hd = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 1.0, 6), goldM); hd.position.set(0.14, 1.7, -sd * gap * 0.38); g.add(hd);
+      scene.add(g); return { g, sd, base: dz + sd * gap / 2, o: 0 };
+    });
+    live.doors = (dt, px, pz) => {
+      const want = Math.hypot(px - x1, pz - dz) < 6 ? 1 : 0;
+      for (const l of leaves) { l.o += (want - l.o) * Math.min(1, dt * 5); l.g.position.z = l.base + l.sd * l.o * (gap / 2 + 0.15); }
+    };
+    // porch: canopy on posts, red carpet to the kerb, rope stanchions
+    box(5, 0.25, 8, std(0x2a1740, 0.7), x1 + 2.4, 4.2, dz, false);
+    for (const sd of [-1, 1]) box(0.25, 4.2, 0.25, goldM, x1 + 4.7, 2.1, dz + sd * 3.6, true);
+    box(0.15, 0.3, 8, pinkM, x1 + 4.9, 4.2, dz, false).castShadow = false;
+    const carpet = new T.Mesh(new T.PlaneGeometry(6.5, 3), std(0xa0101e, 0.95)); carpet.rotation.x = -PI / 2; add(carpet, x1 + 3.2, 0.12, dz, false);
+    for (let i = 0; i < 4; i++) for (const sd of [-1, 1]) { const px_ = x1 + 0.8 + i * 1.7; box(0.1, 1.0, 0.1, goldM, px_, 0.5, dz + sd * 1.7, false, false); if (i) box(1.7, 0.05, 0.05, std(0x8b0000, 0.8), px_ - 0.85, 0.9, dz + sd * 1.7, false, false); }
+    // bouncers
+    for (const sd of [-1, 1]) { const b = person(x1 + 1.2, dz + sd * 2.6, -PI / 2, 0x0a0a0a, 0x0a0a0a, 0x111111, { skin: SKINS[sd > 0 ? 2 : 5] }); crowd.push({ c: b }); }
+    // windows with pink glow on the long walls + brick pilasters
+    const winM = neonMat(0x7a2cff);
+    for (const zz of [z0 - 0.02, z1 + 0.02]) for (let i = 0; i < 4; i++) { box(3, 2.2, 0.08, winM, x0 + 4 + i * 5.2, 3.6, zz, false, false); box(0.5, H, 0.4, frameM, x0 + 1.5 + i * 5.2, H / 2, zz, false, false); }
+    box(7, 0.6, 5, std(0x2a1740, 0.8), x1 + 2.2, 0.3, dz, false, false);   // step platform
+  }
+
   // dance floor: animated colour tiles
   const dfC = document.createElement('canvas'); dfC.width = dfC.height = 64; const dfG = dfC.getContext('2d');
   const dfT = new T.CanvasTexture(dfC); dfT.magFilter = T.NearestFilter;
@@ -146,6 +175,25 @@ export function buildBandra() {
     live.shootLamp = (now) => { redM.color.setRGB(1, 0.12, 0.15).multiplyScalar(Math.sin(now * 3) > 0 ? 1.2 : 0.35); };
   }
 
+  // ---- backlot dressing: vanity vans, light stands, crowd barriers, director chairs, craft table ----
+  {
+    const vanM = std(0xf2f2f2, 0.6), tyre = std(0x111111), blue = std(0x2a5bd7, 0.7);
+    for (const [vx, vz, vr] of [[292, 214, 0], [300, 214, 0], [330, 250, PI / 2]]) {
+      const g = new T.Group(); const body = new T.Mesh(new T.BoxGeometry(7, 3, 2.6), vanM); body.position.y = 2; g.add(body);
+      const stripe = new T.Mesh(new T.BoxGeometry(7.05, 0.5, 2.65), blue); stripe.position.y = 1.7; g.add(stripe);
+      for (const wx of [-2.3, 2.3]) for (const wz of [-1.3, 1.3]) { const w = new T.Mesh(new T.CylinderGeometry(0.5, 0.5, 0.3, 10), tyre); w.rotation.x = PI / 2; w.position.set(wx, 0.5, wz); g.add(w); }
+      g.position.set(vx, 0, vz); g.rotation.y = vr; g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(g);
+      boxes.push({ x: vx, z: vz, hw: vr ? 1.4 : 3.6, hd: vr ? 3.6 : 1.4 });
+    }
+    for (const [lx, lz] of [[303, 222], [320, 222], [303, 242], [320, 242]]) {
+      box(0.12, 5, 0.12, std(0x222222), lx, 2.5, lz, false, false); box(1.1, 0.8, 0.5, neonMat(0xfff3c4), lx, 5.2, lz, false, false);
+      const sp = new T.PointLight(0xfff3c4, 0, 22, 1.5); sp.position.set(lx, 5, lz); scene.add(sp); (live.sets ||= []).push(sp);
+    }
+    for (let i = 0; i < 8; i++) box(2.2, 1, 0.12, std(i % 2 ? 0xffd24a : 0x222222, 0.7), 294 + i * 2.4, 0.5, 258, false, false);   // crowd barriers
+    for (let i = 0; i < 3; i++) { const cx_ = 340 + i * 1.3, cz_ = 226; box(0.6, 0.1, 0.6, std(0x222222), cx_, 0.55, cz_, false, false); box(0.6, 0.7, 0.05, std(0xd9381e), cx_, 0.95, cz_ - 0.3, false, false); }
+    box(3, 0.9, 1.2, std(0xffffff, 0.8), 340, 0.45, 233, true);   // craft-services table
+  }
+
   // ================= BACKLOT: live film shoot =================
   const setX = 311, setZ = 231;
   {
@@ -204,7 +252,7 @@ export function buildBandra() {
     zoyaDancer: null,
     update(dt, now, px, pz, nf) {
       const near = Math.hypot(px - cx, pz - cz) < 90, nearLot = Math.hypot(px - 300, pz - 232) < 90, inside = inClub(px, pz);
-      scene.userData.focus = new T.Vector3(px, 0, pz);
+      scene.userData.focus = new T.Vector3(px, 0, pz); if (live.doors) live.doors(dt, px, pz); if (live.sets) for (const l of live.sets) l.intensity = nearLot ? nf * 1.5 : 0;
       lightA.intensity = near ? 1.6 + Math.sin(now * 4) * 0.9 : 0; lightB.intensity = near ? 1.6 + Math.cos(now * 4) * 0.9 : 0;
       if (near) {
         live.floor(now); live.dance(dt, inside); ball.rotation.y = now * 0.6; beams.rotation.y = now * 0.45;
