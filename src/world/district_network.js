@@ -126,9 +126,6 @@ const plans = {
       ['local',8,[[0.04,0.84],[0.28,0.79],[0.49,0.84],[0.72,0.78],[0.96,0.83]]],
     ],
   },
-};
-
-
   'silverpeak': {
     outline: [[0.16,0.04],[0.55,0.01],[0.9,0.17],[0.99,0.48],[0.84,0.82],[0.52,0.99],[0.18,0.88],[0.02,0.52]],
     streets: [
@@ -182,6 +179,8 @@ const plans = {
       ['lane',4.5,[[0.06,0.79],[0.25,0.74],[0.43,0.8],[0.62,0.76],[0.85,0.84]]],
     ],
   },
+};
+
 const districtById = new Map(MASTER_MAP.districts.map(d => [d.id, d]));
 const worldPoint = (district, uv) => {
   const [x0, z0, x1, z1] = district.bounds;
