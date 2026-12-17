@@ -113,7 +113,7 @@ export function buildCity() {
 
       // A separate plot keeps the road grid visible and lets parks read as parks.
       const plot = new T.Mesh(new T.BoxGeometry(27.2, 0.12, 27.2), park ? parkMat : concreteMat);
-      plot.position.set(x, 0.055, z);
+      plot.position.set(x, 0.025, z);
       plot.receiveShadow = true;
       scene.add(plot);
 
