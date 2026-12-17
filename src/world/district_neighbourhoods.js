@@ -165,7 +165,7 @@ export function buildDistrictNeighbourhoods() {
         const angleNoise = (hash(col, row, seed + 5) - 0.5) * 0.22;
         const near = nearestRoad(x, z, roads);
         if (near.distance < (width + depth) * 0.22 + 16) continue;
-        const yaw = near.heading + Math.PI * 0.5 + angleNoise;
+        const yaw = -near.heading + angleNoise;
         const halfX = Math.abs(Math.cos(yaw)) * width * 0.5 + Math.abs(Math.sin(yaw)) * depth * 0.5;
         const halfZ = Math.abs(Math.sin(yaw)) * width * 0.5 + Math.abs(Math.cos(yaw)) * depth * 0.5;
         const corners = [
