@@ -151,7 +151,10 @@ export function buildTerrain() {
   for (let n = 0; n < TN * 4 && tp.length < TN; n++) {
     const x = BOUNDS.x0 + 80 + rnd() * (BOUNDS.x1 - BOUNDS.x0 - 160), z = BOUNDS.z0 + rnd() * (BOUNDS.z1 - BOUNDS.z0);
     // cluster trees nearer the city so you see them, thinner far away
-    const nearMira = Math.hypot(x - 700, z - 300) <= 150 + rnd() * 1300;\n    const inGhats = x > 3500 && x < 7700 && rnd() < 0.78;\n    const inRural = z > 2350 && rnd() < 0.18;\n    if (!nearMira && !inGhats && !inRural) continue;
+    const nearMira = Math.hypot(x - 700, z - 300) <= 150 + rnd() * 1300;
+    const inGhats = x > 3500 && x < 7700 && rnd() < 0.78;
+    const inRural = z > 2350 && rnd() < 0.18;
+    if (!nearMira && !inGhats && !inRural) continue;
     if (x < W + 30 && z > -30 && z < W + 30) continue;
     const h = heightAt(x, z); if (h < 6 || h > 260) continue;
     const dr = (x > 440 && x < 1760 && z > 60 && z < 600) ? roadInfo(x, z)[0] : 99; if (dr < 16) continue;
