@@ -81,15 +81,18 @@ function updateCamera(dt, now, px, pz, driving) {
   } else {
     if (driving && now - S.lastMouse > 1.5) { let d = (car.h + PI - S.yaw) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; S.yaw += d * damp(2.5, dt); }
     const inside = S.interior === 'club';
-    cdist = lerp(cdist, driving ? 8.5 : inside ? 3.0 : 3.7, damp(3, dt));
+    const speed = driving ? Math.abs(car.v) : Math.hypot(pl.vx, pl.vz);
+    cdist = lerp(cdist, driving ? 8.5 + clamp(speed / 36, 0, 1) * 0.55 : inside ? 3.0 : 4.1, damp(driving ? 3.6 : 4.2, dt));
     const cp = Math.cos(S.pitch);
     want.set(tg.x + Math.sin(S.yaw) * cp * cdist, tg.y + Math.sin(S.pitch) * cdist, tg.z + Math.cos(S.yaw) * cp * cdist);
-    cam.position.lerp(want, damp(12, dt)); cam.position.y = Math.max(cam.position.y, heightAt(cam.position.x, cam.position.z) + 0.7);
+    cam.position.lerp(want, damp(driving ? 9 : 12, dt));
+    if (driving && speed > 18) { const shake = Math.min(0.026, speed * 0.0007); cam.position.x += Math.sin(now * 17) * shake; cam.position.y += Math.cos(now * 22) * shake * 0.55; }
+    cam.position.y = Math.max(cam.position.y, heightAt(cam.position.x, cam.position.z) + 0.7);
     if (inside) {   // keep the camera inside the room so walls never block the view
       cam.position.x = clamp(cam.position.x, CLUB.x0 + 0.8, CLUB.x1 - 0.8); cam.position.z = clamp(cam.position.z, CLUB.z0 + 0.8, CLUB.z1 - 0.8); cam.position.y = Math.min(cam.position.y, 5.5);
     }
     look.lerp(tg, damp(16, dt));
-    fov = lerp(fov, driving ? 64 : 52, damp(3, dt));
+    fov = lerp(fov, driving ? 64 + clamp(speed * 0.22, 0, 8) : 52 + clamp(speed * 0.7, 0, 4), damp(3, dt));
   }
   if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); }
   cam.lookAt(look);

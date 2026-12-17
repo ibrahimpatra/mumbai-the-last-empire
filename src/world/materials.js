@@ -33,7 +33,7 @@ for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
 }
 export const wt = new T.CanvasTexture(dm);
 export const et = new T.CanvasTexture(em);
-[wt, et].forEach((t) => { t.wrapS = t.wrapT = T.RepeatWrapping; });
+[wt, et].forEach((t) => { t.wrapS = t.wrapT = T.RepeatWrapping; t.encoding = T.sRGBEncoding; t.anisotropy = 4; });
 
 const winMat = (c) => {
   const m = new T.MeshStandardMaterial({ color: c, map: wt, emissiveMap: et, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.8 });

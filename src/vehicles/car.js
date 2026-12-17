@@ -39,9 +39,11 @@ export function updateCar(dt, throttle, steer, brake) {
   else if (throttle < 0) car.v -= (car.v > 0 ? 24 : 8) * dt;
   else car.v *= Math.exp(-0.45 * dt);
   if (brake) car.v *= Math.exp(-2.6 * dt);
-  car.v = clamp(car.v - car.v * Math.abs(car.v) * 0.0028 * dt * 10, -10, 36);
+  car.v = clamp(car.v - car.v * Math.abs(car.v) * 0.0012 * dt * 10, -10, 36);
   car.st = lerp(car.st, steer, damp(7, dt));
-  car.h += (car.st * 1.7 * dt * clamp(car.v / 6, -1, 1)) / (1 + Math.abs(car.v) * 0.035);
+  const speedRatio = clamp(Math.abs(car.v) / 36, 0, 1);
+  const steeringGrip = 1 - speedRatio * 0.3;
+  car.h += car.st * 1.85 * steeringGrip * dt * clamp(car.v / 6, -1, 1);
   car.x += Math.sin(car.h) * car.v * dt; car.z += Math.cos(car.h) * car.v * dt;
   if (collide(car, 1.6)) car.v *= 0.55;
   const fx = Math.sin(car.h), fz = Math.cos(car.h);
@@ -49,7 +51,7 @@ export function updateCar(dt, throttle, steer, brake) {
   const hf = heightAt(car.x + fx * 1.8, car.z + fz * 1.8), hb = heightAt(car.x - fx * 1.8, car.z - fz * 1.8);
   car.g.rotation.order = 'YXZ'; car.g.rotation.x = lerp(car.g.rotation.x, -Math.atan2(hf - hb, 3.6), damp(10, dt));
   car.g.position.set(car.x, car.y, car.z); car.g.rotation.y = car.h;
-  car.body.rotation.z = car.st * clamp(car.v / 30, -1, 1) * 0.05;
+  car.body.rotation.z = car.st * clamp(car.v / 30, -1, 1) * 0.075;
   car.wheels.forEach((w) => { w.sp.rotation.x += (car.v * dt) / 0.38; if (w.front) w.st.rotation.y = car.st * 0.5; });
 }
 export const doorPos = () => ({ x: car.x - Math.cos(car.h) * 1.8, z: car.z + Math.sin(car.h) * 1.8 });

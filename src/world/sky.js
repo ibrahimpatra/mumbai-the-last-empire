@@ -5,7 +5,7 @@ import { P } from '../core/config.js';
 import { scene, cam, hemi, moon, pool, sun, sunMesh } from '../core/engine.js';
 import { nightFx } from './materials.js';
 
-const cN = new T.Color(0x101c3e), cD = new T.Color(0x8cc4f0), cO = new T.Color(0xff8a4a);
+const cN = new T.Color(0x101a30), cD = new T.Color(0x83b9dc), cO = new T.Color(0xe2a06a);
 const col = new T.Color(), sd = new T.Vector3(), tmp = new T.Color();
 export const sky = { night: 0 };
 const extra = [];  // extra callbacks(night) from districts, e.g. car headlights
@@ -18,11 +18,13 @@ export function updateSky(h, tg) {
   const nf = (sky.night = clamp(1 - (sh + 0.05) / 0.25, 0, 1));
   col.copy(cN).lerp(cD, df).lerp(cO, ss * 0.65);
   scene.background = col; scene.fog.color.copy(col);
-  sun.intensity = Math.max(0, sh) * 1.0;
+  sun.intensity = Math.max(0, sh) * (df > 0.55 ? 1.45 : 1.2);
   sun.color.setRGB(1, lerp(1, 0.62, ss), lerp(1, 0.35, ss));
-  hemi.intensity = 0.35 + 0.25 * df;
+  hemi.intensity = 0.34 + 0.38 * df;
   hemi.color.setHex(df > 0.3 ? 0xbfd8ff : 0x7088c8);
-  moon.intensity = nf * 0.6;
+  moon.intensity = nf * 0.72;
+  scene.fog.near = lerp(230, 95, nf);
+  scene.fog.far = lerp(1450, 760, nf);
   {
     const k0 = Math.floor((tg.x - 8) / P), l0 = Math.floor((tg.z - 8) / P);
     pool.forEach((p, i) => { p.position.set((k0 + (i % 2)) * P + 8, 8.5, (l0 - 1 + Math.floor(i / 2)) * P + 8); p.intensity = nf * 2.4; });
