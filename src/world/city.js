@@ -283,7 +283,7 @@ export function buildCity() {
   for (let k = 0; k <= N; k++) for (let l = 0; l <= N; l++) {
     const index = k * (N + 1) + l;
     const junction = junctions[k][l];
-    const lx = junction.x + 8.5, lz = junction.z + 8.5;
+    const lx = junction.x + 11.5, lz = junction.z + 11.5;
     registerObstacle(lx, lz, 0.38, 0.38, 'street-lamp');
     o3.position.set(lx, 4.5, lz); o3.updateMatrix(); lp.setMatrixAt(index, o3.matrix);
     o3.position.y = 9.2; o3.updateMatrix(); lh.setMatrixAt(index, o3.matrix);
@@ -321,10 +321,10 @@ function addMumbaiStreetLife() {
 
   // Traffic-light GLB packs are now used at a handful of visible junctions.
   const signals = [[1,1,0],[3,3,Math.PI/2],[5,5,Math.PI],[7,1,-Math.PI/2]];
-  signals.forEach(([i,j,r]) => placeGLB('traffic_light', i * P + 9.5, j * P + 9.5, 5.4, r));
+  signals.forEach(([i,j,r]) => placeGLB('traffic_light', i * P + 12, j * P + 12, 5.4, r));
 
   // Three original, reusable Indian street assets: autos, cutting-chai carts and BEST shelters.
-  const autos = [[79,96,Math.PI],[289,306,-Math.PI/2],[429,376,0]];
+  const autos = [[84,96,Math.PI],[294,306,-Math.PI/2],[434,376,0]];
   autos.forEach(([x,z,r]) => {
     const g = buildAutoRickshaw(); g.position.set(x,0.04,z); g.rotation.y=r; scene.add(g);
     registerObstacle(x, z, 1.15, 1.55, 'parked-auto');
@@ -334,7 +334,7 @@ function addMumbaiStreetLife() {
     const g = buildChaiCart(); g.position.set(x,0.04,z); g.rotation.y=r; scene.add(g);
     registerObstacle(x, z, 1.15, 0.95, 'chai-cart');
   });
-  const shelters = [[79,240,Math.PI/2]];
+  const shelters = [[84,240,Math.PI/2]];
   shelters.forEach(([x,z,r]) => {
     const g = buildBestBusShelter(); g.position.set(x,0.04,z); g.rotation.y=r; scene.add(g);
     registerObstacle(x, z, 1.55, 1.2, 'bus-shelter');
