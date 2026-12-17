@@ -30,7 +30,11 @@ export async function loadCityModels() {
   model.updateMatrixWorld(true);
   const bounds=new T.Box3().setFromObject(model), size=bounds.getSize(new T.Vector3()), center=bounds.getCenter(new T.Vector3());
   model.position.set(-center.x,-bounds.min.y,-center.z);
-  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  model.traverse(o=>{if(o.isMesh){
+   o.castShadow=true;o.receiveShadow=true;
+   const mats=Array.isArray(o.material)?o.material:[o.material];
+   mats.forEach(m=>{if(m && m.color){m.color.multiplyScalar(path.startsWith('assets/buildings/')?0.84:0.92);m.roughness=Math.max(m.roughness??0.8,0.62);m.metalness=Math.min(m.metalness??0,0.2);m.needsUpdate=true;}});
+  }});
   const entry={model,size,path};
   if (path.startsWith('assets/props/')) cityProps.set(path.split('/').pop().replace('.glb',''),entry);
   else cityModels.push(entry);
@@ -114,15 +118,15 @@ export function buildCity() {
   for (let k = 0; k <= N; k++) for (let l = 0; l <= N; l++) {
     const major = ((k % 2 === 1 && l % 2 === 1) || (k === 0 && l === 0));
     if (!major) continue;
-    for (const side of [-1, 1]) for (let s = 0; s < 5; s++) {
-      const offset = side * (3.0 + s * 0.64);
+    for (let s = 0; s < 5; s++) {
+      const offset = 3.0 + s * 0.64;
       crossingPositions.push([k * P, 0.018, l * P + offset, 0]);
       crossingPositions.push([k * P + offset, 0.018, l * P, PI / 2]);
     }
   }
   const stripes = new T.InstancedMesh(
-    new T.BoxGeometry(8.8, 0.015, 0.2),
-    new T.MeshStandardMaterial({ color: 0x7e898a, roughness: 1, transparent: true, opacity: 0.78, depthWrite: false }),
+    new T.BoxGeometry(7.4, 0.015, 0.17),
+    new T.MeshStandardMaterial({ color: 0x697577, roughness: 1, transparent: true, opacity: 0.68, depthWrite: false }),
     crossingPositions.length
   );
   const crossObject = new T.Object3D();
@@ -284,19 +288,20 @@ function addMumbaiStreetLife() {
   signals.forEach(([i,j,r]) => placeGLB('traffic_light', i * P + 9.5, j * P + 9.5, 5.4, r));
 
   // Three original, reusable Indian street assets: autos, cutting-chai carts and BEST shelters.
-  const autos = [[86,118,Math.PI],[156,188,Math.PI/2],[296,330,-Math.PI/2],[438,390,0]];
+  const autos = [[79,96,Math.PI],[149,166,Math.PI/2],[289,306,-Math.PI/2],[429,376,0]];
   autos.forEach(([x,z,r]) => {
     const g = buildAutoRickshaw(); g.position.set(x,0.04,z); g.rotation.y=r; scene.add(g);
     boxes.push({x,z,hw:0.9,hd:1.25});
   });
-  const carts = [[154,143,Math.PI/2],[364,281,0]];
+  const carts = [[154,143,Math.PI/2],[294,285,0]];
   carts.forEach(([x,z,r]) => {
     const g = buildChaiCart(); g.position.set(x,0.04,z); g.rotation.y=r; scene.add(g);
     boxes.push({x,z,hw:0.95,hd:0.62});
   });
-  const shelters = [[84,250,Math.PI/2],[364,420,0]];
+  const shelters = [[79,240,Math.PI/2],[289,390,0]];
   shelters.forEach(([x,z,r]) => {
     const g = buildBestBusShelter(); g.position.set(x,0.04,z); g.rotation.y=r; scene.add(g);
     boxes.push({x,z,hw:1.45,hd:0.95});
   });
+  console.info('[city] placed Mumbai street assets: 4 autos, 2 chai carts, 2 BEST shelters, existing palms/trees/signals');
 }
