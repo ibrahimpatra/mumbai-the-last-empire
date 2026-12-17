@@ -166,16 +166,20 @@ export function buildCity() {
 
   const roofData = [], tankData = [], acData = [];
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-    const cx = i * P + P / 2, cz = j * P + P / 2;
+    const corners = [junctions[i][j], junctions[i + 1][j], junctions[i][j + 1], junctions[i + 1][j + 1]];
+    const cx = corners.reduce((v, p) => v + p.x, 0) / 4, cz = corners.reduce((v, p) => v + p.z, 0) / 4;
+    const axisX = corners[1].clone().sub(corners[0]).add(corners[3].clone().sub(corners[2])).normalize();
+    const axisZ = corners[2].clone().sub(corners[0]).add(corners[3].clone().sub(corners[1])).normalize();
     for (const ox of [-14, 14]) for (const oz of [-14, 14]) {
-      const x = cx + ox, z = cz + oz;
+      const x = cx + axisX.x * ox + axisZ.x * oz, z = cz + axisX.z * ox + axisZ.z * oz;
       const key = `${i},${j},${ox},${oz}`;
       const isReserved = reserved.has(key);
       const park = rnd() < 0.14;
 
       // A separate plot keeps the road grid visible and lets parks read as parks.
       const plot = new T.Mesh(new T.BoxGeometry(27.2, 0.12, 27.2), park ? parkMat : concreteMat);
-      plot.position.set(x, 0.025, z);\n      plot.rotation.y = Math.atan2(axisX.z, axisX.x);
+      plot.position.set(x, 0.025, z);
+      plot.rotation.y = Math.atan2(axisX.z, axisX.x);
       plot.receiveShadow = true;
       scene.add(plot);
 
@@ -206,7 +210,7 @@ export function buildCity() {
       } else {
         const g = new T.BoxGeometry(w, h, d), uv = g.attributes.uv;
         for (let k = 0; k < uv.count; k++) uv.setXY(k, (uv.getX(k) * w) / 9, (uv.getY(k) * h) / 9);
-        m = new T.Mesh(g, bmats[mi]); m.position.set(x, h / 2 + 0.3, z);
+        m = new T.Mesh(g, bmats[mi]); m.position.set(x, h / 2 + 0.3, z); m.rotation.y = Math.atan2(axisX.z, axisX.x) + (rnd() - 0.5) * 0.18;
         m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m);
       }
 
