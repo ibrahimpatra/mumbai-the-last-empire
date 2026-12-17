@@ -59,7 +59,7 @@ export const ghatPoints = (every = 12) => rp.filter((_, i) => i % every === 0 ||
 export const groundAt = (x, z) => heightAt(x, z);
 
 export function buildTerrain() {
-  const step = 12, nx = Math.ceil((BOUNDS.x1 - BOUNDS.x0) / step), nz = Math.ceil((BOUNDS.z1 - BOUNDS.z0) / step);
+  const step = 10, nx = Math.ceil((BOUNDS.x1 - BOUNDS.x0) / step), nz = Math.ceil((BOUNDS.z1 - BOUNDS.z0) / step);
   const pos = new Float32Array((nx + 1) * (nz + 1) * 3), col = new Float32Array(pos.length), idx = [];
   const H = new Float32Array((nx + 1) * (nz + 1));
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
@@ -85,7 +85,7 @@ export function buildTerrain() {
     col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
   }
   g.setAttribute('color', new T.BufferAttribute(col, 3));
-  const mesh = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  const mesh = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }));
   mesh.receiveShadow = true; scene.add(mesh);
 
   // ---- road ribbon ----
