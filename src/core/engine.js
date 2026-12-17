@@ -26,7 +26,7 @@ export const pool = [0, 1, 2, 3, 4, 5].map(() => {
   return light;
 });
 export const sun = new T.DirectionalLight(0xffffff, 1.0);
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(1024, 1024);
 Object.assign(sun.shadow.camera, { left: -95, right: 95, top: 95, bottom: -95, near: 10, far: 650 });
 sun.shadow.bias = -0.00045;
 sun.shadow.normalBias = 0.025;
