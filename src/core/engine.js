@@ -9,7 +9,7 @@ ren.shadowMap.type = T.PCFSoftShadowMap;
 // values straight to the display washes out the intended material/sky palette.
 ren.outputEncoding = T.sRGBEncoding;
 ren.toneMapping = T.ACESFilmicToneMapping;
-ren.toneMappingExposure = 0.84;
+ren.toneMappingExposure = 0.80;
 ren.physicallyCorrectLights = false;
 
 export const scene = new T.Scene();
