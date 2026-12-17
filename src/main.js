@@ -33,10 +33,12 @@ import { initPhone, phoneTick, capturePhoto, phoneOpen } from './ui/phone.js';
 import { startAudio, updateAudio, audio } from './ui/audio.js';
 import { ASSETS } from './assets/manifest.js';
 import { scanAssets } from './assets/loader.js';
+import { loadCityModels } from './world/city.js';
 
 // ---------- build the world (landmarks must be reserved before the city is generated) ----------
 let bandra, bazaar, rail;
-function boot() {
+async function boot() {
+  await loadCityModels();
   reserveBandra();
   reserveBazaar();
   buildCity();
@@ -59,7 +61,7 @@ function boot() {
   loop();
 }
 $('go').disabled = true; $('go').textContent = 'Loading Aarav…';
-Promise.all([loadModels((d, n) => { $('go').textContent = 'Loading characters ' + d + '/' + n + '…'; }), loadCarModels(), loadRailway()]).then(boot);
+Promise.all([loadModels((d, n) => { $('go').textContent = 'Loading characters ' + d + '/' + n + '…'; }), loadCarModels(), loadRailway()]).then(boot).catch((err) => { console.error('[boot] failed', err); $('go').textContent = 'Game loading failed — refresh to retry'; });
 
 $('go').onclick = () => { S.started = true; $('start').style.display = 'none'; lockPointer(); startAudio(); };
 $('hint').textContent = 'WASD move · Shift run · Space jump · F car / sit · ' + EMOTE_HELP + ' · P phone · M map · T +1h · G graphics · N music';
