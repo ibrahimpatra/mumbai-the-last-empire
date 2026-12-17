@@ -31,7 +31,7 @@ export async function loadCityModels() {
   const bounds=new T.Box3().setFromObject(model), size=bounds.getSize(new T.Vector3()), center=bounds.getCenter(new T.Vector3());
   model.position.set(-center.x,-bounds.min.y,-center.z);
   model.traverse(o=>{if(o.isMesh){
-   o.castShadow=true;o.receiveShadow=true;
+   o.castShadow=!path.startsWith('assets/buildings/');o.receiveShadow=true;
    const mats=Array.isArray(o.material)?o.material:[o.material];
    mats.forEach(m=>{if(m && m.color){m.color.multiplyScalar(path.startsWith('assets/buildings/')?0.84:0.92);m.roughness=Math.max(m.roughness??0.8,0.62);m.metalness=Math.min(m.metalness??0,0.2);m.needsUpdate=true;}});
   }});
@@ -169,7 +169,7 @@ export function buildCity() {
       if (isReserved) continue;
       const h = i === 0 && ox < 0 ? Math.min(h0, 36) : h0;
       let actualHeight = h, m;
-      if (cityModels.length && rnd() < 0.46 && !(i === 0 && ox < 0)) {
+      if (cityModels.length && rnd() < 0.28 && !(i === 0 && ox < 0)) {
         const pool = cityModels.filter(e => h > 48 ? /skyscraper|large_building|hotel/i.test(e.path) : h > 28 ? /apartment|large_building|low_wide/i.test(e.path) : /low_building|town_house|low_wide/i.test(e.path));
         const list = pool.length ? pool : cityModels, entry = list[Math.floor(rnd() * list.length)];
         const model = entry.model.clone(true);
@@ -267,7 +267,7 @@ function addMumbaiStreetLife() {
     if (!entry || entry.size.y < 0.001) return null;
     const model = entry.model.clone(true);
     model.scale.setScalar(targetHeight / entry.size.y);
-    model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    model.traverse(o => { if (o.isMesh) { o.castShadow = name === 'traffic_light'; o.receiveShadow = true; } });
     const instance = new T.Group();
     instance.add(model);
     instance.position.set(x, 0.035, z);
@@ -279,29 +279,29 @@ function addMumbaiStreetLife() {
   // Use the existing palm and broadleaf tree packs in parks and along the west edge.
   const broadleaf = cityProps.get('trees');
   parks.forEach(([x, z], i) => {
-    if (broadleaf && i % 2 === 0) placeGLB('trees', x + (i % 3 - 1) * 4, z + (i % 4 - 1.5) * 3, 6.2 + (i % 3) * 0.6, (i % 4) * Math.PI / 2);
+    if (broadleaf && i % 4 === 0) placeGLB('trees', x + (i % 3 - 1) * 4, z + (i % 4 - 1.5) * 3, 6.2 + (i % 3) * 0.6, (i % 4) * Math.PI / 2);
   });
-  for (let i = 0; i < 8; i++) placeGLB('palm_trees', 13.5, 22 + i * 70, 8.4, i % 2 ? 0.12 : -0.12);
+  for (let i = 0; i < 6; i++) placeGLB('palm_trees', 13.5, 22 + i * 92, 8.4, i % 2 ? 0.12 : -0.12);
 
   // Traffic-light GLB packs are now used at a handful of visible junctions.
-  const signals = [[1,1,0],[3,3,Math.PI/2],[5,5,Math.PI],[7,1,-Math.PI/2],[1,5,Math.PI/2],[6,7,0]];
+  const signals = [[1,1,0],[3,3,Math.PI/2],[5,5,Math.PI],[7,1,-Math.PI/2]];
   signals.forEach(([i,j,r]) => placeGLB('traffic_light', i * P + 9.5, j * P + 9.5, 5.4, r));
 
   // Three original, reusable Indian street assets: autos, cutting-chai carts and BEST shelters.
-  const autos = [[79,96,Math.PI],[149,166,Math.PI/2],[289,306,-Math.PI/2],[429,376,0]];
+  const autos = [[79,96,Math.PI],[289,306,-Math.PI/2],[429,376,0]];
   autos.forEach(([x,z,r]) => {
     const g = buildAutoRickshaw(); g.position.set(x,0.04,z); g.rotation.y=r; scene.add(g);
     boxes.push({x,z,hw:0.9,hd:1.25});
   });
-  const carts = [[154,143,Math.PI/2],[294,285,0]];
+  const carts = [[154,143,Math.PI/2]];
   carts.forEach(([x,z,r]) => {
     const g = buildChaiCart(); g.position.set(x,0.04,z); g.rotation.y=r; scene.add(g);
     boxes.push({x,z,hw:0.95,hd:0.62});
   });
-  const shelters = [[79,240,Math.PI/2],[289,390,0]];
+  const shelters = [[79,240,Math.PI/2]];
   shelters.forEach(([x,z,r]) => {
     const g = buildBestBusShelter(); g.position.set(x,0.04,z); g.rotation.y=r; scene.add(g);
     boxes.push({x,z,hw:1.45,hd:0.95});
   });
-  console.info('[city] placed Mumbai street assets: 4 autos, 2 chai carts, 2 BEST shelters, existing palms/trees/signals');
+  console.info('[city] placed Mumbai street assets: 3 autos, 1 chai cart, 1 BEST shelter, existing palms/trees/signals');
 }
